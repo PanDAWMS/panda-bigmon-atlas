@@ -2926,8 +2926,11 @@ class TaskDefinition(object):
             continue_definition = True
             if not is_evnt:
                 submit_scout, continue_definition = self.check_scouts_needed(step.request_id, ctag_name, input_data_name, '.'.join(list(set(output_types))))
-            # if not continue_definition:
-            #     break
+            if (step.request.phys_group != 'VALI' and 'valid' not in project and 'valid' not in input_data_dict['project'] and
+                'validation' not in step.request.description.lower() and step.request.request_type != 'EVENTINDEX'):
+                 if not continue_definition:
+                     # break
+                     pass
             if input_data_dict['project'].lower().startswith('mc') and project.lower().startswith('data'):
                 raise Exception("The project 'data' is invalid for MC inputs")
             if is_hepmc:
@@ -4312,7 +4315,10 @@ class TaskDefinition(object):
                             "Number of requested input files is null (Input events=%d, nEventsPerInputFile=%d)" %
                             (int(number_of_events), int(task_config['nEventsPerInputFile']))
                         )
-                    task_proto_dict.update({'number_of_files': int(number_input_files_requested)})
+                    if (prod_step.lower() == 'digit'.lower()):
+                        task_proto_dict.update({'number_of_events': number_of_events})
+                    else:
+                        task_proto_dict.update({'number_of_files': int(number_input_files_requested)})
                 elif(prod_step.lower() != 'evgen'.lower() or is_hepmc) and 'nEventsPerInputFile' not in list(task_config.keys()):
                     task_proto_dict.update({'number_of_events': number_of_events})
 
@@ -5777,14 +5783,16 @@ class TaskDefinition(object):
         return True, True
 
     @staticmethod
-    def _get_request_status(request, summary_log, locked_time, current_status, keep_approved = False):
+    def _get_request_status(request, summary_log, locked_time, current_status, keep_approved = False, keep_scouting = False):
         if current_status in ['test']:
-            return 'test'
+            return TRequest.STATUS.TEST
         if keep_approved:
-            return 'approved'
+            return TRequest.STATUS.APPROVED
+        if keep_scouting:
+            return TRequest.STATUS.SCOUTING
         statuses = RequestStatus.objects.filter(request=request).order_by('-timestamp')
         if statuses[0].timestamp > locked_time and statuses[0].status == 'approved' and current_status == 'approved':
-            return 'approved'
+            return TRequest.STATUS.APPROVED
         number_of_repeated_attempts = 0
         for status in statuses:
             if status.owner == 'deft' and status.comment == TaskDefConstants.REPEAT_ATTEMPT_MESSAGE:
@@ -5797,16 +5805,16 @@ class TaskDefinition(object):
                 if error in summary_log:
                     new_status = RequestStatus()
                     new_status.request = request
-                    new_status.status = 'approved'
+                    new_status.status = TRequest.STATUS.APPROVED
                     new_status.comment = TaskDefConstants.REPEAT_ATTEMPT_MESSAGE
                     new_status.owner = 'deft'
                     new_status.timestamp = timezone.now()
                     new_status.save()
-                    return 'approved'
+                    return TRequest.STATUS.APPROVED
         for status in statuses:
             if status.status not in ['approved', 'comment']:
                 if status.status in ['waiting', 'registered', 'scouting']:
-                    return 'working'
+                    return TRequest.STATUS.WORKING
                 else:
                     return status.status
 
@@ -6076,12 +6084,14 @@ class TaskDefinition(object):
                                 except Exception:
                                     pass
                             continue
-                # if not keep_approved and self.scouting_task_exists(request):
-                #     request.cstatus = TRequest.STATUS.SCOUTING
+                keep_scouting = False
+                # if VerifiedTaskConfig.scouting_task_exists(request):
+                #     if (request.phys_group != 'VALI' and 'valid' not in request.project.project and 'validation' not in request.description.lower()):
+                #         keep_scouting = True
                 # else:
-                #     if self.scout_exists:
-                #         keep_approved = True
-                request.cstatus = self._get_request_status(request, summary_log, self.lock_request_time, request.cstatus, keep_approved)
+                #      if self.scout_exists:
+                #          keep_approved = True
+                request.cstatus = self._get_request_status(request, summary_log, self.lock_request_time, request.cstatus, keep_approved, keep_scouting)
                 if not exception:
                     slices_with_error = list(SliceError.objects.filter(request=request, is_active=True))
                     for slice_error in slices_with_error:
@@ -6202,11 +6212,5 @@ class TaskDefinition(object):
         event_picking_content = EventPickingContent.objects.get(ep_request=event_picking_processing, dataset_base=dataset_base)
         return {'filter_file': event_picking_processing.rucio_file, 'files': [{'scope':project,'name':name} for name in event_picking_content.file_list]}
 
-    @staticmethod
-    def scouting_task_exists(production_request):
-        task_ids = ProductionTask.objects.filter(production_request=production_request).values_list('task_id', flat=True)
-        active_scouts = HashTag.objects.get(hashtag=VerifiedTaskConfig.ACTIVE_SCOUT_HASHTAG).tasks_ids
-        if not set(task_ids).isdisjoint(active_scouts):
-            return True
-        return False
+
 

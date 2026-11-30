@@ -156,6 +156,7 @@ class TRequest(models.Model):
         TEST = 'test'
         DONE = 'done'
         SCOUTING = 'scouting'
+        PROBLEMS = 'problems'
 
 
     PHYS_GROUPS=[(x,x) for x in ['BPHY',
@@ -2377,6 +2378,14 @@ class VerifiedTaskConfig(models.Model):
             task_id=task_id,
         )
         return created
+
+    @staticmethod
+    def scouting_task_exists(production_request_id):
+        task_ids = ProductionTask.objects.filter(request=production_request_id).values_list('id', flat=True)
+        active_scouts = HashTag.objects.get(hashtag=VerifiedTaskConfig.ACTIVE_SCOUT_HASHTAG).tasks_ids
+        if not set(task_ids).isdisjoint(active_scouts):
+            return True
+        return False
 
     def save(self, *args, **kwargs):
         if not self.timestamp:
