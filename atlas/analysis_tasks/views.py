@@ -253,22 +253,20 @@ def set_data_carousel(analysis_step: AnalysisStepTemplate):
         return analysis_step
     dataset = datasets[0]
     if dataset.startswith('data') and '.RAW' in dataset:
-        return analysis_step
-
-    full_replicas = ddm.full_replicas_per_type(dataset)
-    if len(full_replicas['data']) == 0 and len(full_replicas['tape']) > 0:
-        initial_tape = 'CERN-PROD_SPECIAL'
-        if 'BNL' in str(full_replicas['tape']):
-            initial_tape = 'BNL-ATLAS_TAPE'
-        elif 'TRIUMF' in str(full_replicas['tape']):
-            initial_tape = 'TRIUMF-LCG2_TAPE'
-        analysis_step.change_variable(TemplateVariable.KEY_NAMES.REMOVE_RULE_WHEN_DONE, 'True')
-        analysis_step.step_parameters[TemplateVariable.KEY_NAMES.REMOVE_RULE_WHEN_DONE] = 'True'
-        analysis_step.change_variable(TemplateVariable.KEY_NAMES.INITIAL_TAPE, initial_tape)
-        analysis_step.step_parameters[TemplateVariable.KEY_NAMES.INITIAL_TAPE] = initial_tape
-        analysis_step.change_variable(TemplateVariable.KEY_NAMES.DATA_CAROUSEL_BACKFILL, 'True')
-        analysis_step.step_parameters[TemplateVariable.KEY_NAMES.DATA_CAROUSEL_BACKFILL] = 'True'
-        analysis_step.save()
+        full_replicas = ddm.full_replicas_per_type(dataset)
+        if len(full_replicas['data']) == 0 and len(full_replicas['tape']) > 0:
+            initial_tape = 'CERN-PROD_SPECIAL'
+            if 'BNL' in str(full_replicas['tape']):
+                initial_tape = 'BNL-ATLAS_TAPE'
+            elif 'TRIUMF' in str(full_replicas['tape']):
+                initial_tape = 'TRIUMF-LCG2_TAPE'
+            analysis_step.change_variable(TemplateVariable.KEY_NAMES.REMOVE_RULE_WHEN_DONE, 'True')
+            analysis_step.step_parameters[TemplateVariable.KEY_NAMES.REMOVE_RULE_WHEN_DONE] = 'True'
+            analysis_step.change_variable(TemplateVariable.KEY_NAMES.INITIAL_TAPE, initial_tape)
+            analysis_step.step_parameters[TemplateVariable.KEY_NAMES.INITIAL_TAPE] = initial_tape
+            analysis_step.change_variable(TemplateVariable.KEY_NAMES.DATA_CAROUSEL_BACKFILL, 'True')
+            analysis_step.step_parameters[TemplateVariable.KEY_NAMES.DATA_CAROUSEL_BACKFILL] = 'True'
+            analysis_step.save()
     return analysis_step
 
 
