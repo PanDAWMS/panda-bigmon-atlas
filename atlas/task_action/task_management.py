@@ -349,6 +349,16 @@ class TaskActionExecutor(JEDITaskActionInterface, DEFTAction):
     @_jedi_new_api_decorator
     def retryTask(self, jedi_task_id, new_parameters: dict = None, no_child_retry=False, discard_events=False,
                   disable_staging_mode=False, keep_gshare_priority=False, ignore_hard_exhausted=False):
+        if ProductionTask.objects.filter(id=jedi_task_id).exists():
+            ddm = DDM()
+            task = ProductionTask.objects.get(id=jedi_task_id)
+            if task.request_id > 1000:
+                if task.input_dataset and not ddm.dataset_exists(task.input_dataset):
+                    return {'success': False, 'message':'Command rejected: Input dataset does not exist'}
+                for dataset in task.output_non_log_datasets():
+                    if not ddm.dataset_exists(dataset):
+                        return {'success': False, 'message': f'Command rejected: Output {dataset} dataset does not exist'}
+
         result = self.jedi_client.retryTask(jedi_task_id, new_parameters, no_child_retry, discard_events, disable_staging_mode, keep_gshare_priority, ignore_hard_exhausted)
         try:
             if 'data' in result and result['data'] == 0:
