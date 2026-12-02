@@ -2928,8 +2928,8 @@ class TaskDefinition(object):
             if (step.request.phys_group != 'VALI' and 'valid' not in project and 'valid' not in input_data_dict['project'] and
                 'validation' not in step.request.description.lower() and step.request.request_type != 'EVENTINDEX'):
                  if not continue_definition:
-                     break
-                     #pass
+                     #break
+                     pass
             if input_data_dict['project'].lower().startswith('mc') and project.lower().startswith('data'):
                 raise Exception("The project 'data' is invalid for MC inputs")
             if is_hepmc:
