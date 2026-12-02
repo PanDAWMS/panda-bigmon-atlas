@@ -2372,6 +2372,29 @@ class VerifiedTaskConfig(models.Model):
         )
         return ProductionTask.objects.filter(id__in=task_ids)
 
+    @staticmethod
+    def get_or_create_verified_task_config(task_id, status):
+        task = ProductionTask.objects.get(id=task_id)
+        ami_tag = task.ami_tag
+        outputs = task.output_formats
+        input_data = task.input_dataset
+        input_type = f'{VerifiedTaskConfig.convert_scope_to_input_types(input_data)}.{VerifiedTaskConfig.get_latest_tag(input_data)}'
+        existing_check = None
+        for check in VerifiedTaskConfig.objects.filter(ami_tag=ami_tag, input_types=input_type, output_formats=outputs):
+            if set(check.output_formats) == set(outputs):
+                existing_check = check
+                break
+        if not existing_check:
+            existing_check = VerifiedTaskConfig.objects.create(ami_tag=ami_tag, input_types=input_type,
+                                                               output_formats=outputs, status=status)
+        return existing_check
+
+    @staticmethod
+    def register_scout_task(task_id):
+        existing_check = VerifiedTaskConfig.get_or_create_verified_task_config(task_id, VerifiedTaskConfig.Status.ON_GOING)
+        existing_check.add_scout_task(task_id)
+
+
     def add_scout_task(self, task_id) -> bool:
         scout_link, created = VerifiedTaskConfigScout.objects.get_or_create(
             config=self,

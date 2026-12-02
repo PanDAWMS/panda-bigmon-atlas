@@ -32,7 +32,6 @@ from atlas.prodtask.models import (TRequest, RequestStatus, InputRequestList, St
                                    EventPickingProcessing, EventPickingContent, SystemParametersHandler, VerifiedTaskConfig)
 from atlas.deftcore.protocol import (Protocol, StepStatus, TaskParamName, TaskDefConstants, TaskStatus )
 from atlas.deftcore.protocol import RequestStatus as RequestStatusEnum
-from atlas.production_request.scouts import register_scout_task
 from .taskreg import TaskRegistration
 from atlas.ami.client import AMIClient
 from atlas.prodtask.ddm_api import DDM
@@ -2929,8 +2928,8 @@ class TaskDefinition(object):
             if (step.request.phys_group != 'VALI' and 'valid' not in project and 'valid' not in input_data_dict['project'] and
                 'validation' not in step.request.description.lower() and step.request.request_type != 'EVENTINDEX'):
                  if not continue_definition:
-                     # break
-                     pass
+                     break
+                     #pass
             if input_data_dict['project'].lower().startswith('mc') and project.lower().startswith('data'):
                 raise Exception("The project 'data' is invalid for MC inputs")
             if is_hepmc:
@@ -4980,7 +4979,8 @@ class TaskDefinition(object):
                                                        step.request.subcampaign)
                     if submit_scout:
                         follow_hashtags.append(VerifiedTaskConfig.ACTIVE_SCOUT_HASHTAG)
-                        register_scout_task(task_id)
+                        VerifiedTaskConfig.register_scout_task(task_id)
+                        _jsonLogger.info(f'Registered scout task', extra={'task': task_id})
                         self.scout_exists = True
                         self.check_scouts_needed.cache_clear()
 
@@ -6085,12 +6085,12 @@ class TaskDefinition(object):
                                     pass
                             continue
                 keep_scouting = False
-                # if VerifiedTaskConfig.scouting_task_exists(request):
-                #     if (request.phys_group != 'VALI' and 'valid' not in request.project.project and 'validation' not in request.description.lower()):
-                #         keep_scouting = True
-                # else:
-                #      if self.scout_exists:
-                #          keep_approved = True
+                if VerifiedTaskConfig.scouting_task_exists(request):
+                    if (request.phys_group != 'VALI' and 'valid' not in request.project.project and 'validation' not in request.description.lower()):
+                        keep_scouting = True
+                else:
+                     if self.scout_exists:
+                         keep_approved = True
                 request.cstatus = self._get_request_status(request, summary_log, self.lock_request_time, request.cstatus, keep_approved, keep_scouting)
                 if not exception:
                     slices_with_error = list(SliceError.objects.filter(request=request, is_active=True))
