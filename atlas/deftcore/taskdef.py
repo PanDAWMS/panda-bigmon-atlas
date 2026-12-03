@@ -2924,7 +2924,7 @@ class TaskDefinition(object):
             submit_scout = False
             continue_definition = True
             if not is_evnt:
-                submit_scout, continue_definition = self.check_scouts_needed(step.request_id, ctag_name, input_data_name, '.'.join(list(set(output_types))))
+                submit_scout, continue_definition = self.check_scouts_needed(step, ctag_name, input_data_name, '.'.join(list(set(output_types))))
             if (step.request.phys_group != 'VALI' and 'valid' not in project and 'valid' not in input_data_dict['project'] and
                 'validation' not in step.request.description.lower() and step.request.request_type != 'EVENTINDEX'):
                  if not continue_definition:
@@ -5760,7 +5760,7 @@ class TaskDefinition(object):
 
     @staticmethod
     @cache
-    def check_scouts_needed(request_id: int, ami_tag:str, input_data: str, outputs_string: str ) -> tuple[bool, bool]:
+    def check_scouts_needed(step: StepExecution, ami_tag:str, input_data: str, outputs_string: str ) -> tuple[bool, bool]:
         # return - submit scout, continue workflow
 
 
@@ -5777,9 +5777,11 @@ class TaskDefinition(object):
         for existing_check in VerifiedTaskConfig.objects.filter(ami_tag=ami_tag, input_types = input_type, status=VerifiedTaskConfig.Status.ON_GOING):
             tasks = existing_check.scout_tasks
             for task in tasks:
-                if task.request_id == request_id and task.status not in ProductionTask.BAD_STATUS:
-                    return False, False
-
+                if task.request_id == step.request_id and task.status not in ProductionTask.BAD_STATUS:
+                    if not ProductionTask.objects.filter(step=step, request=step.request).exists():
+                        return False, False
+                    else:
+                        return False, True
         return True, True
 
     @staticmethod
