@@ -288,8 +288,10 @@ class TaskActionExecutor(JEDITaskActionInterface, DEFTAction):
             return self.killTask(int(task.id))
 
     @_jedi_new_api_decorator
-    def changeTaskPriority(self, jediTaskID, newPriority):
-        return self.jedi_client.changeTaskPriority(jediTaskID, newPriority)
+    def changeTaskPriority(self, jediTaskID, newPriority, *, as_analysis_user: bool = False):
+        if not as_analysis_user:
+            as_analysis_user = TaskManagementAuthorisation().get_task_info(jediTaskID).is_analy
+        return self.jedi_client.changeTaskPriority(jediTaskID, newPriority, as_analysis_user=as_analysis_user)
 
     def submit_sleep_echo_request(self, jediTaskID, service_name, message: str="prodsys test", seconds=20):
         return self.jedi_client.submit_sleep_echo_request(str(jediTaskID), service_name, message, seconds)
@@ -688,7 +690,6 @@ def task_user_rights(username: str, user_fullname:str|None =None):
 
 class TaskManagementAuthorisation():
 
-    allowed_task_actions = {}
     __user_permitions = {}
     CHANGE_PARAMETERS_ACTIONS = ['change_priority', 'change_ram_count', 'change_wall_time', 'change_cpu_time', 'change_core_count', 'change_split_rule']
     REASSIGN_ACTIONS = ['reassign_to_site', 'reassign_to_cloud', 'reassign_to_nucleus', 'reassign_to_share']
@@ -809,6 +810,7 @@ class TaskManagementAuthorisation():
                             for params in task_parameter_candidates(action)) for action in actions}
 
     def __init__(self):
+        self.allowed_task_actions = {}
         self.define_allowed_task_actions()
 
 

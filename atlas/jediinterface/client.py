@@ -19,7 +19,7 @@ _logger = logging.getLogger('prodtaskwebui')
 class JEDITaskActionInterface(ABC):
 
     @abstractmethod
-    def changeTaskPriority(self, jediTaskID, newPriority):
+    def changeTaskPriority(self, jediTaskID, newPriority, *, as_analysis_user: bool = False):
         pass
 
 
@@ -250,11 +250,13 @@ class JEDIClient(JEDITaskActionInterface, JEDIJobsActionInterface, JEDIRuleActio
         return self._post_new_api_command('api/v1/data_carousel/force_to_staging', data)
 
     # change task priority
-    def changeTaskPriority(self, jediTaskID, newPriority):
+    def changeTaskPriority(self, jediTaskID, newPriority, *, as_analysis_user: bool = False):
         """Change task priority
         """
         data = {'task_id': int(jediTaskID),
                 'priority': int(newPriority)}
+        if as_analysis_user:
+            data['as_analysis_user'] = True
         return self._post_new_api_command('api/v1/task/change_priority', data)
 
     # kill task
