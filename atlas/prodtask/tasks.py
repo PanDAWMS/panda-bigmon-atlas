@@ -26,6 +26,7 @@ import logging
 
 from atlas.production_request.views import fill_mc_stats_trend
 from atlas.task_action.task_management import TaskActionExecutor, reload_analysis_tasks
+from production_request.scouts import check_scout_tasks
 
 _logger = logging.getLogger('prodtaskwebui')
 
@@ -229,4 +230,10 @@ def postproduction():
 @app.task(ignore_result=True)
 def check_pmg_merge_evgen():
     set_pmg_hashtags()
+    return None
+
+
+@app.task(ignore_result=True)
+def periodic_check_scout_tasks():
+    check_scout_tasks()
     return None
