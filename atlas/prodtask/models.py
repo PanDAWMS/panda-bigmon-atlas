@@ -3237,29 +3237,6 @@ class PhysicsContainer(models.Model):
     class Meta:
         db_table = "T_PHYSICS_CONTAINER"
 
-class TTrfConfig(models.Model):
-    tag = models.CharField(max_length=1, db_column='TAG', null=False)
-    cid = models.DecimalField(decimal_places=0, max_digits=5, db_column='CID', primary_key=True)
-    trf = models.CharField(max_length=80, db_column='TRF', null=True)
-    lparams = models.CharField(max_length=2048, db_column='LPARAMS', null=True)
-    vparams = models.CharField(max_length=4000, db_column='VPARAMS', null=True)
-    trf_version = models.CharField(max_length=40, db_column='TRFV', null=True)
-    status = models.CharField(max_length=12, db_column='STATUS', null=True)
-    ami_flag = models.DecimalField(decimal_places=0, max_digits=10, db_column='AMI_FLAG', null=True)
-    created_by = models.CharField(max_length=60, db_column='CREATEDBY', null=True)
-    input = models.CharField(max_length=20, db_column='INPUT', null=True)
-    prod_step = models.CharField(max_length=12, db_column='STEP', null=True)
-    formats = models.CharField(max_length=256, db_column='FORMATS', null=True)
-    cache = models.CharField(max_length=32, db_column='CACHE', null=True)
-    cpu_per_event = models.DecimalField(decimal_places=0, max_digits=5, db_column='CPU_PER_EVENT', null=True)
-    memory = models.DecimalField(decimal_places=0, max_digits=5, db_column='MEMORY')
-    priority = models.DecimalField(decimal_places=0, max_digits=5, db_column='PRIORITY')
-    events_per_job = models.DecimalField(decimal_places=0, max_digits=10, db_column='EVENTS_PER_JOB')
-    comment = models.CharField(max_length=2048, db_column='COMMENT_', null=True)
-
-    class Meta:
-        app_label = 'grisli'
-        db_table = '"ATLAS_GRISLI"."T_TRF_CONFIG"'
 
 
 class DistributedLock(models.Model):

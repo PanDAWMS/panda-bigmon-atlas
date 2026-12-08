@@ -20,8 +20,7 @@ class ProdMonDBRouter(object):
             return 'dev_db'
         if model._meta.app_label == 'django_cache':
             return 'deft'
-        if model._meta.app_label == 'grisli':
-            return 'grisli_adcr_panda'
+
 
         return None
 

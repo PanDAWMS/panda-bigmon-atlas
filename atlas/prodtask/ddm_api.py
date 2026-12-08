@@ -22,12 +22,12 @@ _logger = logging.getLogger('prodtaskwebui')
 @dataclass
 class DatasetInfo:
     access_cnt: int
-    accessed_at: datetime
+    accessed_at: Optional[datetime.datetime]
     account: str
     availability: str
     campaign: str
-    closed_at: datetime
-    created_at: datetime
+    closed_at: Optional[datetime.datetime]
+    created_at: Optional[datetime.datetime]
     datatype: str
     did_type: str
     bytes: int
@@ -44,14 +44,14 @@ class DatasetInfo:
     scope: str
     stream_name: str
     transient: bool
-    updated_at: datetime
+    updated_at: Optional[datetime.datetime]
     events: Optional[int] = None
     suppressed: Optional[bool] = None
     task_id: Optional[int] = None
     version: Optional[str] = None
-    deleted_at: Optional[datetime] = None
-    expired_at: Optional[datetime] = None
-    eol_at: Optional[datetime] = None
+    deleted_at: Optional[datetime.datetime] = None
+    expired_at: Optional[datetime.datetime] = None
+    eol_at: Optional[datetime.datetime] = None
     files: Optional[int] = None
 
     @classmethod
@@ -68,9 +68,21 @@ class DatasetInfo:
 
         # Convert date strings to datetime objects
         date_fields = [
-            "accessed_at", "closed_at", "created_at", "updated_at"
+            "accessed_at", "closed_at", "created_at", "updated_at",
+            "deleted_at", "expired_at", "eol_at",
         ]
-
+        for field_name in date_fields:
+            if field_name not in filtered_data:
+                continue
+            value = filtered_data[field_name]
+            if value is None or value == "":
+                filtered_data[field_name] = None
+                continue
+            if isinstance(value, str):
+                value = datetime.datetime.fromisoformat(value)
+            if timezone.is_naive(value):
+                value = timezone.make_aware(value, datetime.timezone.utc)
+            filtered_data[field_name] = value
 
         # Instantiate the dataclass
         return cls(**filtered_data)

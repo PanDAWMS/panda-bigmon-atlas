@@ -12,8 +12,7 @@ from requests.exceptions import ConnectionError
 from string import Template
 
 from django.core.exceptions import ObjectDoesNotExist
-from atlas.prodtask.models import StepExecution, StepTemplate, ProductionTag, PhysicsContainer, TDataFormat, TProject, \
-    TTrfConfig, ProductionTask
+from atlas.prodtask.models import StepExecution, StepTemplate, ProductionTag, PhysicsContainer, TDataFormat, TProject, ProductionTask
 from ..settings import amiclient as ami_settings
 
 logger = logging.getLogger('prodtaskwebui')
@@ -198,6 +197,9 @@ class AMIClient(object):
         if re.match(r'^.*{0}$'.format(tid_pattern), dataset):
             dataset = re.sub(tid_pattern, '', dataset)
         return self._post_command('AMIGetDatasetInfo', logicalDatasetName=dataset)
+
+    def ami_sync_container(self, container: str):
+        return self._post_command('SynchronizeDataset', logicalDatasetName=container)
 
     def _ami_get_tag(self, tag_name):
         return self._post_command('AMIGetAMITagInfo', 'amiTagInfo', newStructure=True, amiTag=tag_name)
@@ -395,20 +397,7 @@ class AMIClient(object):
         except Exception as ex:
             logger.exception('[2] Exception: {0}'.format(str(ex)))
 
-        try:
-            prodsys_tag = TTrfConfig.objects.get(tag=tag_name[0], cid=int(tag_name[1:]))
-
-            if not ami_tag:
-                ami_tag['transformation'] = prodsys_tag.trf
-                ami_tag['SWReleaseCache'] = '{0}_{1}'.format(prodsys_tag.cache, prodsys_tag.trf_version)
-                ami_tag.update(dict(list(zip(prodsys_tag.lparams.split(','), prodsys_tag.vparams.split(',')))))
-
-            ami_tag['productionStep'] = prodsys_tag.prod_step
-            ami_tag['notAKTR'] = False
-        except Exception as ex:
-            logger.info('The tag {0} is not found in AKTR'.format(tag_name))
-            if ami_tag:
-                ami_tag['notAKTR'] = True
+        ami_tag['notAKTR'] = True
 
         if not ami_tag:
             raise Exception('The configuration tag \"{0}\" is not registered'.format(tag_name))
