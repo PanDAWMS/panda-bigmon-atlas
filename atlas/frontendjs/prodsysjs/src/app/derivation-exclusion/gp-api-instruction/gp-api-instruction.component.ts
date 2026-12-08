@@ -29,6 +29,11 @@ export class GpApiInstructionComponent implements OnInit {
       status: 'working',
       description: 'Example production request',
       provenance: 'AP',
+      has_slice_error: false,
+      created_at: '2026-12-01',
+      approved_at: '2026-12-02',
+      priority: '900',
+      long_description: 'Full description of the production request',
       task_counts: {
         running: 5,
         done: 3

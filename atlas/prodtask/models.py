@@ -224,25 +224,25 @@ class TRequest(models.Model):
             new_slice_number = (InputRequestList.objects.filter(request=self).order_by('-slice')[0]).slice + 1
         return new_slice_number
 
+    def _request_status_date(self, status):
+        try:
+            history = getattr(self, '_prefetched_objects_cache', {}).get('requeststatus_set')
+            if history is not None:
+                timestamp = next((entry.timestamp for entry in history if entry.status == status), None)
+            else:
+                dates = RequestStatus.objects.filter(request=self.reqid, status=status).values('timestamp')
+                timestamp = dates[0]['timestamp'] if dates else None
+            return timestamp.strftime('%Y-%m-%d') if timestamp else ''
+        except Exception:
+            return ""
+
     @property
     def request_created(self):
-        try:
-            date = RequestStatus.objects.filter(request=self.reqid,status='waiting').values('timestamp')
-            if len(date)==0:
-                return ""
-        except:
-            return ""
-        return date[0].get('timestamp').strftime('%Y-%m-%d')
+        return self._request_status_date('waiting')
 
     @property
     def request_approved(self):
-        try:
-            date = RequestStatus.objects.filter(request=self.reqid,status='registered').values('timestamp')
-            if len(date)==0:
-                return ""
-        except:
-            return ""
-        return date[0].get('timestamp').strftime('%Y-%m-%d')
+        return self._request_status_date('registered')
 
     @property
     def priority(self):

@@ -1,12 +1,12 @@
 """Paginated production request metadata and task status counts."""
 
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from rest_framework.authentication import BasicAuthentication, SessionAuthentication, TokenAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 
-from atlas.prodtask.models import ProductionTask, TRequest
+from atlas.prodtask.models import ProductionTask, RequestStatus, TRequest
 
 
 REQUEST_FIELDS = {
@@ -23,9 +23,21 @@ REQUEST_FIELDS = {
     'provenance': 'provenance',
 }
 
+RESPONSE_FIELDS = {
+    **REQUEST_FIELDS,
+    'project': 'project_id',
+    'has_slice_error': 'is_error',
+    'created_at': 'request_created',
+    'approved_at': 'request_approved',
+    'priority': 'priority',
+    'long_description': 'long_description',
+}
+
 
 def request_parameter_filter(name, value):
     """Build API filters while preserving the request table's matching rules."""
+    if name == 'reqid' and value == 'None':
+        return Q(pk__in=[])
     if name == 'phys_group':
         if value == 'NOVALI':
             return ~Q(phys_group__iexact='VALI')
@@ -61,7 +73,8 @@ def production_requests(request):
     project, type, status, description, and provenance. Results are ordered by
     descending reqid. The response contains count, next, previous, and results;
     task_counts includes only statuses with tasks. Requests without tasks have
-    empty task_counts. Tasks without a status are counted as unknown.
+    empty task_counts. Tasks without a status are counted as unknown. Metadata
+    includes has_slice_error, created_at, approved_at, priority, and long_description.
     """
     queryset = TRequest.objects.all()
     for name in REQUEST_FIELDS:
@@ -70,19 +83,25 @@ def production_requests(request):
             queryset = queryset.filter(request_parameter_filter(name, value))
 
     paginator = ProductionRequestPagination()
-    page = paginator.paginate_queryset(queryset.order_by('-reqid').values(*REQUEST_FIELDS.values()), request)
+    queryset = queryset.order_by('-reqid').prefetch_related(Prefetch(
+        'requeststatus_set',
+        queryset=RequestStatus.objects.filter(status__in=['waiting', 'registered'])
+        .only('request_id', 'status', 'timestamp').order_by('timestamp', 'id'),
+    ))
+    page = paginator.paginate_queryset(queryset, request)
     results = []
     requests_by_id = {}
-    for row in page:
-        result = {name: row[field] for name, field in REQUEST_FIELDS.items()}
+    for production_request in page:
+        result = {name: getattr(production_request, field) for name, field in RESPONSE_FIELDS.items()}
+        result['reqid'] = int(production_request.reqid)
         result['task_counts'] = {}
         results.append(result)
-        requests_by_id[row['reqid']] = result
+        requests_by_id[result['reqid']] = result
 
     if requests_by_id:
         counts = (ProductionTask.objects.filter(request_id__in=list(requests_by_id))
                   .order_by().values('request_id', 'status').annotate(count=Count('id')))
         for count in counts:
-            requests_by_id[count['request_id']]['task_counts'][count['status'] or 'unknown'] = count['count']
+            requests_by_id[int(count['request_id'])]['task_counts'][count['status'] or 'unknown'] = count['count']
 
     return paginator.get_paginated_response(results)

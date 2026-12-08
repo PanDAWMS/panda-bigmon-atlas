@@ -1,10 +1,19 @@
-from unittest.mock import Mock, patch
+import json
+from decimal import Decimal
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import Mock, PropertyMock, patch
 
+from django.db import models
 from django.db.models import Q
+from django.db.models.query import ModelIterable
 from django.test import SimpleTestCase
+from django.test.utils import isolate_apps
+from rest_framework.renderers import JSONRenderer
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from atlas.prodtask_api.production_requests import production_requests
+from atlas.prodtask.models import TRequest
+from atlas.prodtask_api.production_requests import production_requests, request_parameter_filter
 
 
 class ProductionRequestsTests(SimpleTestCase):
@@ -12,22 +21,32 @@ class ProductionRequestsTests(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.requests_patch = patch('atlas.prodtask_api.production_requests.TRequest')
         self.tasks_patch = patch('atlas.prodtask_api.production_requests.ProductionTask')
+        self.statuses_patch = patch('atlas.prodtask_api.production_requests.RequestStatus')
         self.requests = self.requests_patch.start()
         self.tasks = self.tasks_patch.start()
+        self.statuses = self.statuses_patch.start()
         self.addCleanup(self.requests_patch.stop)
         self.addCleanup(self.tasks_patch.stop)
+        self.addCleanup(self.statuses_patch.stop)
         self.queryset = self.requests.objects.all.return_value
         self.queryset.filter.return_value = self.queryset
         self.queryset.order_by.return_value = self.queryset
+        self.queryset.prefetch_related.return_value = self.queryset
+        self.queryset.__getitem__.side_effect = lambda index: self.rows[index]
+        self.queryset.__len__.side_effect = lambda: len(self.rows)
+        self.statuses.objects.filter.return_value.only.return_value.order_by.return_value._iterable_class = ModelIterable
         self.tasks.objects.filter.return_value.order_by.return_value.values.return_value.annotate.return_value = []
         self.set_rows(201)
 
     def set_rows(self, count):
-        self.queryset.values.return_value = [
-            dict(reqid=number, ref_link='link', phys_group='PHYS', campaign='mc23',
-                 manager='manager', subcampaign='mc23a', project='mc23_13p6TeV',
-                 request_type='MC', cstatus='working', description='description', provenance='AP')
+        self.rows = [
+            TRequest(reqid=Decimal(number), ref_link='link', phys_group='PHYS', campaign='mc23',
+                 manager='manager', subcampaign='mc23a', project_id='mc23_13p6TeV',
+                 request_type='MC', cstatus='working', description='description', provenance='AP',
+                 is_error=False, info_fields=None)
             for number in range(count, 0, -1)]
+        for production_request in self.rows:
+            production_request._prefetched_objects_cache = {'requeststatus_set': []}
 
     def get(self, params=None, authenticated=True):
         request = self.factory.get('/api/production_requests/', params or {})
@@ -73,6 +92,103 @@ class ProductionRequestsTests(SimpleTestCase):
             Q(cstatus__in=['finished', 'cancelled', 'done', 'processed']),
             Q(request_type__icontains='MC'), Q(project_id='mc23_13p6TeV'),
             Q(description__icontains='sample')])
+
+    def test_decimal_request_ids_render_as_json_integers_and_match_task_counts(self):
+        self.set_rows(1)
+        request_id = Decimal('999999999999')
+        self.rows[0].reqid = request_id
+        self.tasks.objects.filter.return_value.order_by.return_value.values.return_value.annotate.return_value = [
+            {'request_id': request_id, 'status': 'running', 'count': 2}]
+
+        response = self.get()
+        result = json.loads(JSONRenderer().render(response.data))['results'][0]
+        self.assertIs(type(result['reqid']), int)
+        self.assertEqual(result['reqid'], 999999999999)
+        self.assertEqual(result['task_counts'], {'running': 2})
+        ids = self.tasks.objects.filter.call_args.kwargs['request_id__in']
+        self.assertEqual(ids, [999999999999])
+        self.assertIs(type(ids[0]), int)
+
+    def test_additional_metadata_and_dates_are_returned_for_the_current_page(self):
+        row = self.rows[0]
+        row.is_error = True
+        row.info_fields = json.dumps({'priority': '-2,900', 'long_description': 'Full request description'})
+        row._prefetched_objects_cache['requeststatus_set'] = [
+            SimpleNamespace(status='waiting', timestamp=datetime(2026, 12, 1, 10, tzinfo=timezone.utc)),
+            SimpleNamespace(status='registered', timestamp=datetime(2026, 12, 2, 12, tzinfo=timezone.utc))]
+
+        response = self.get()
+        result = json.loads(JSONRenderer().render(response.data))['results'][0]
+        self.assertIs(result['has_slice_error'], True)
+        self.assertEqual(result['priority'], '0+,900')
+        self.assertEqual(result['long_description'], 'Full request description')
+        self.assertEqual(result['created_at'], '2026-12-01')
+        self.assertEqual(result['approved_at'], '2026-12-02')
+        self.assertNotIn('is_error', result)
+        self.assertNotIn('info_fields', result)
+        self.statuses.objects.filter.assert_called_once_with(status__in=['waiting', 'registered'])
+        self.statuses.objects.filter.return_value.only.return_value.order_by.assert_called_once_with('timestamp', 'id')
+        self.queryset.prefetch_related.assert_called_once()
+
+    def test_metadata_uses_the_model_properties(self):
+        self.set_rows(1)
+        with patch.object(TRequest, 'request_created', new_callable=PropertyMock, return_value='created'), \
+                patch.object(TRequest, 'request_approved', new_callable=PropertyMock, return_value='approved'), \
+                patch.object(TRequest, 'priority', new_callable=PropertyMock, return_value='priority'), \
+                patch.object(TRequest, 'long_description', new_callable=PropertyMock, return_value='description'):
+            result = self.get().data['results'][0]
+        self.assertEqual(result['created_at'], 'created')
+        self.assertEqual(result['approved_at'], 'approved')
+        self.assertEqual(result['priority'], 'priority')
+        self.assertEqual(result['long_description'], 'description')
+
+    @patch('atlas.prodtask.models.RequestStatus')
+    def test_date_properties_keep_the_database_fallback_without_prefetch(self, statuses):
+        row = self.rows[0]
+        del row._prefetched_objects_cache
+        statuses.objects.filter.return_value.values.return_value = [
+            {'timestamp': datetime(2026, 12, 1, 10, tzinfo=timezone.utc)}]
+        self.assertEqual(row.request_created, '2026-12-01')
+        statuses.objects.filter.assert_called_with(request=row.reqid, status='waiting')
+        self.assertEqual(row.request_approved, '2026-12-01')
+        statuses.objects.filter.assert_called_with(request=row.reqid, status='registered')
+        statuses.objects.filter.return_value.values.return_value = []
+        self.assertEqual(row.request_created, '')
+        self.assertEqual(row.request_approved, '')
+
+    def test_missing_metadata_and_nullable_slice_error(self):
+        self.set_rows(1)
+        row = self.rows[0]
+        row.is_error = None
+        for info_fields in [None, '{}']:
+            with self.subTest(info_fields=info_fields):
+                row.info_fields = info_fields
+                result = self.get().data['results'][0]
+                self.assertIsNone(result['has_slice_error'])
+                for field in ['priority', 'long_description', 'created_at', 'approved_at']:
+                    self.assertEqual(result[field], '')
+
+    @isolate_apps()
+    def test_none_request_id_matches_no_rows_without_invalid_decimal_conversion(self):
+        class RequestIdQueryModel(models.Model):
+            reqid = models.DecimalField(primary_key=True, decimal_places=0, max_digits=12)
+
+            class Meta:
+                app_label = 'prodtask_api'
+
+        predicate = request_parameter_filter('reqid', 'None')
+        # Use a real DecimalField queryset to exercise Django's value preparation.
+        queryset = RequestIdQueryModel.objects.filter(predicate)
+        self.assertEqual(queryset.count(), 0)
+        self.assertFalse(queryset.exists())
+
+        self.set_rows(0)
+        response = self.get({'reqid': 'None'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(response.data['results'], [])
+        self.queryset.filter.assert_called_once_with(Q(pk__in=[]))
+        self.tasks.objects.filter.assert_not_called()
 
     def test_empty_results_and_invalid_pages(self):
         self.set_rows(0)

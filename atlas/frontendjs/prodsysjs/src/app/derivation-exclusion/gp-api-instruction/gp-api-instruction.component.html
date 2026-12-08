@@ -151,7 +151,8 @@ For production activities following APIs are avalaible:
     </p>
     <p>
       All filters below are optional and are combined with AND. Empty filter values are ignored.
-      For filters using text matching, the literal value <code>None</code> selects an empty string.
+      For filters using text matching, the literal value <code>None</code> selects an empty string,
+      except <code>reqid=None</code>, which returns no matching requests because request IDs cannot be empty.
       <code>open_ended</code> is not supported.
     </p>
     <table>
@@ -193,6 +194,14 @@ For production activities following APIs are avalaible:
       requests without tasks have an empty <code>task_counts</code> object. Tasks without a status are counted under
       <code>unknown</code>. The <code>status</code> field describes the request; <code>task_counts</code>
       describes its tasks.
+    </p>
+    <p>
+      Additional response fields are <code>has_slice_error</code> (the request's <code>is_error</code>
+      value: true, false, or null), <code>created_at</code> (earliest waiting status date),
+      <code>approved_at</code> (earliest registered status date), <code>priority</code>, and
+      <code>long_description</code>. Dates use <code>YYYY-MM-DD</code> and are empty strings when
+      no matching status history exists. Priority and long description are empty strings when absent;
+      priority uses the request page's display format, including <code>0+</code> for stored <code>-2</code>.
     </p>
     <mat-card appearance="outlined">
       <mat-card-title>CURL example</mat-card-title>
