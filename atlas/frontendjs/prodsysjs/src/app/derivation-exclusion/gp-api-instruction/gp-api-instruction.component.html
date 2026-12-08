@@ -141,6 +141,117 @@ For production activities following APIs are avalaible:
 </p>
 <ul>
   <li>
+    <h5 id="production_requests">
+      <a href="https://prodtask-dev.cern.ch/api/production_requests/">production_requests</a>
+    </h5>
+    <p>
+      <code>GET /api/production_requests/</code> returns production request metadata and the number of
+      tasks in each status for every request. Authentication is required using an API token, Basic,
+      or session authentication.
+    </p>
+    <p>
+      All filters below are optional and are combined with AND. Empty filter values are ignored.
+      For filters using text matching, the literal value <code>None</code> selects an empty string.
+      <code>open_ended</code> is not supported.
+    </p>
+    <table>
+      <thead><tr><th>Query parameter</th><th>Matching rule</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>reqid</code>, <code>ref_link</code>, <code>campaign</code>, <code>manager</code>,
+            <code>subcampaign</code>, <code>type</code>, <code>description</code>, <code>provenance</code></td>
+          <td>Case-insensitive text contains matching. For example, <code>type=MC</code> or <code>campaign=MC23</code>.</td>
+        </tr>
+        <tr>
+          <td><code>phys_group</code></td>
+          <td>Case-insensitive exact match; <code>NOVALI</code> excludes the VALI physics group.</td>
+        </tr>
+        <tr><td><code>project</code></td><td>Exact project identifier, for example <code>mc23_13p6TeV</code>.</td></tr>
+        <tr>
+          <td><code>status</code></td>
+          <td>Case-insensitive exact request status, or one of the special values listed below.</td>
+        </tr>
+        <tr><td><code>page</code></td><td>Page number starting at 1; the default is 1.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><code>status=notest</code>: excludes requests with status test.</li>
+      <li><code>status=active</code>: approved, monitoring, working, reworking, remonitoring,
+        registered, waiting, hold, scouting, or problems.</li>
+      <li><code>status=ended</code>: finished, cancelled, done, or processed.</li>
+    </ul>
+    <p>
+      Results are ordered by descending request ID with a fixed page size of 200 requests.
+      <code>count</code> is the total number of matching requests, <code>results</code> contains the current page,
+      and <code>next</code> and <code>previous</code> contain page URLs or null. Follow <code>next</code>
+      until it is null to retrieve all pages. An empty search returns count 0 and an empty results array;
+      an invalid or out-of-range page returns HTTP 404.
+    </p>
+    <p>
+      Each result contains the request fields shown below and <code>task_counts</code>, which maps task
+      statuses to positive integer counts. Only statuses with tasks are included;
+      requests without tasks have an empty <code>task_counts</code> object. Tasks without a status are counted under
+      <code>unknown</code>. The <code>status</code> field describes the request; <code>task_counts</code>
+      describes its tasks.
+    </p>
+    <mat-card appearance="outlined">
+      <mat-card-title>CURL example</mat-card-title>
+      <mat-card-content>
+        <pre><code>curl --fail --get \
+  -H "Authorization: Token $&#123;PRODTASK_TOKEN&#125;" \
+  -H "Accept: application/json" \
+  --data-urlencode "campaign=MC23" \
+  --data-urlencode "status=active" \
+  --data-urlencode "page=1" \
+  https://prodtask-dev.cern.ch/api/production_requests/</code></pre>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <mat-card-title>Example of output</mat-card-title>
+      <mat-card-content>
+        <pre><code>{{productionRequestsExample | json}}</code></pre>
+      </mat-card-content>
+    </mat-card>
+    <p>
+      Python pagination example (requires <code>requests</code>): set your API token in the
+      <code>PRODTASK_TOKEN</code> environment variable. This script processes one page at a time
+      and follows <code>next</code> until it is null. Filters are supplied only for the first call;
+      subsequent page URLs already contain them. Each page contains at most 200 requests.
+    </p>
+    <mat-card appearance="outlined">
+      <mat-card-title>Python: iterate over all pages</mat-card-title>
+      <mat-card-content>
+        <pre><code>import os
+import requests
+
+
+def iter_production_requests(session, filters):
+    url = "https://prodtask-dev.cern.ch/api/production_requests/"
+    params = filters
+    while url:
+        response = session.get(url, params=params, timeout=60)
+        response.raise_for_status()
+        page = response.json()
+        yield from page["results"]
+        url = page["next"]
+        params = None  # The next URL already includes filters and page number.
+
+
+with requests.Session() as session:
+    session.headers.update(&#123;
+        "Authorization": "Token " + os.environ["PRODTASK_TOKEN"],
+        "Accept": "application/json",
+    &#125;)
+    filters = &#123;"campaign": "MC23", "status": "active"&#125;
+    total = 0
+    for production_request in iter_production_requests(session, filters):
+        print(production_request["reqid"], production_request["task_counts"])
+        total += 1
+    print("Total requests fetched:", total)</code></pre>
+      </mat-card-content>
+    </mat-card>
+  </li>
+  <li>
     <h5 id="derivation_phys_patterns">
       <a href="https://prodtask-dev.cern.ch/api/derivation_phys_patterns/">derivation_phys_patterns</a>
     </h5>

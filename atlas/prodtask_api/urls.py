@@ -12,6 +12,7 @@ from atlas.gpdeletion.views import ListGroupProductionDeletionForUsersView, all_
 from atlas.prestage.views import data_carousel_config
 from atlas.prodtask.train_views import derivation_phys_patterns
 from atlas.prodtask_api.views import *
+from atlas.prodtask_api.production_requests import production_requests
 from atlas.production_request.eventpicking import create_or_update_ep_request, ep_requests
 from atlas.production_request.views import form_pattern_for_derivation_request_extension, extend_derivation_request, \
     pattern_slices_derivation_request, mc_subcampaign_stats, production_request_outputs, pileup_task_provenance, \
@@ -24,6 +25,7 @@ app_name='prodtask_api'
 
 
 urlpatterns = [
+    re_path(r'^production_requests/$', production_requests, name='production_requests'),
 
 
     re_path(r'^create_slice/$', create_slice, name='create_slice'),

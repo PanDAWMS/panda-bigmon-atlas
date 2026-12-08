@@ -13,6 +13,28 @@ export class GpApiInstructionComponent implements OnInit {
   @Input() currentAPI: API_TYPES;
 
   constructor() { }
+  productionRequestsExample = {
+    count: 1,
+    next: null,
+    previous: null,
+    results: [{
+      reqid: 123456,
+      ref_link: 'https://its.cern.ch/jira/browse/ATLPSTASKS-12345',
+      phys_group: 'PHYS',
+      campaign: 'MC23',
+      manager: 'username',
+      subcampaign: 'MC23a',
+      project: 'mc23_13p6TeV',
+      type: 'MC',
+      status: 'working',
+      description: 'Example production request',
+      provenance: 'AP',
+      task_counts: {
+        running: 5,
+        done: 3
+      }
+    }]
+  };
   cacheExample = {timestamp: '2021-02-25 17:43:04.415908+00:00', formats: [{output_format: 'DAOD_EGAM3', data: [{ami_tag: 'p3517', cache: '21.2.25.0,skim', containers: [{container: 'mc16_13TeV.361106.PowhegPythia8EvtGen_AZNLOCTEQ6L1_Zee.deriv.DAOD_EGAM3.e3601_s3126_r9364_p3517', events: '8161906', available_tags: 'p3954,p3947,p3517', version: '2', extensions_number: null, size: '978484229770', epoch_last_update_time: 1565887646, days_to_delete: -561}]}, {ami_tag: 'p3949', cache: '21.2.71.0,noskim', containers: [{container: 'mc16_13TeV.366140.Sh_224_NN30NNLO_eegamma_LO_pty_7_15.deriv.DAOD_EGAM3.e7006_s3126_r9364_p3949', events: '898000', available_tags: 'p4252,p3956,p3949', version: '2', extensions_number: null, size: '71375202173', epoch_last_update_time: 1568198063, days_to_delete: -534}]}]}]};
 
   derivationPhysPatternsExample = [
