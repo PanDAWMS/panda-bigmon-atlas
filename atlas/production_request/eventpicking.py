@@ -520,6 +520,10 @@ def create_ep_production_request(ep_processing_id: int, merge: bool = False, to_
 @app.task(ignore_result=True)
 def check_running_ep_requests():
     ddm = DDM()
+    for ep_request in EventPickingProcessing.objects.filter(status=EventPickingProcessing.STATUS.PICKED):
+        if ep_request.production_request and ProductionTask.objects.filter(request=ep_request.production_request).exists():
+            ep_request.status = EventPickingProcessing.STATUS.RUNNING
+            ep_request.save()
     for ep_request in EventPickingProcessing.objects.filter(status=EventPickingProcessing.STATUS.RUNNING):
         production_request = ep_request.production_request
         tasks = ProductionTask.objects.filter(request=production_request)
