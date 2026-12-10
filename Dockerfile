@@ -42,7 +42,7 @@ RUN mkdir /tmp/python && cd /tmp/python && \
     ./configure --enable-shared --enable-optimizations --with-lto && \
     make altinstall && \
     echo /usr/local/lib > /etc/ld.so.conf.d/local.conf && ldconfig && \
-    cd / && rm -rf /tmp/pyton
+    cd / && rm -rf /tmp/python
 
 
 

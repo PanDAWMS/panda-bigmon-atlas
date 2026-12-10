@@ -675,7 +675,7 @@ def request_clone2(request, reqid):
         try:
             results = do_request_clone_async(request, reqid, False)
         except Exception as e:
-            _logger.error("Problem with request clonning #%i: %s"%(reqid,e))
+            _logger.error("Problem with request cloning #%i: %s"%(reqid,e))
         return HttpResponse(json.dumps(results), content_type='application/json')
 
 @csrf_protect
@@ -685,7 +685,7 @@ def request_clone_async(request, reqid):
         try:
             results = do_request_clone_async(request, reqid, True)
         except Exception as e:
-            _logger.error("Problem with request clonning #%i: %s"%(reqid,e))
+            _logger.error("Problem with request cloning #%i: %s"%(reqid,e))
         return HttpResponse(json.dumps(results), content_type='application/json')
 
 def do_request_clone_async(request, reqid, do_async=False):
@@ -847,7 +847,7 @@ def mcfile_form_prefill(form_data, request):
         _logger.error('Problem with data gathering %s' % e)
         return {}, str(e)
     if (spreadsheet_dict == []) and (eroor_message == ''):
-        eroor_message = 'No good data find in file. Please check that all reqired row are filled.'
+        eroor_message = 'No good data find in file. Please check that all required row are filled.'
     priorities = [x['input_dict']['priority'] for x in spreadsheet_dict]
     for priority in priorities:
         try:
@@ -1168,7 +1168,7 @@ def dpd_form_prefill(form_data, request):
             for index,formats_count in enumerate(output_dict.get('formats_count_list', [None])):
                 formats+=[output_dict['formats'][index]]*formats_count
             if len(formats)!=len(output_dict['ds']):
-                error_message = 'ds and format lenght do not match'
+                error_message = 'ds and format length do not match'
                 return {}, error_message
             for slice_index, ds in enumerate(output_dict['ds']):
                 st_sexec_list = []
@@ -1539,8 +1539,8 @@ def request_clone_or_create(request, rid, title, submit_url, TRequestCreateClone
     :param title: Title for page
     :param submit_url: Submit url
     :param TRequestCreateCloneForm: Form for request prefill
-    :param TRequestCreateCloneConfirmation: Form for request submition
-    :param form_prefill: function for prefilling data from inpu files and setting default fields
+    :param TRequestCreateCloneConfirmation: Form for request submission
+    :param form_prefill: function for prefilling data from input files and setting default fields
 
     """
 
@@ -1777,7 +1777,7 @@ def request_clone_or_create(request, rid, title, submit_url, TRequestCreateClone
                             pass
                 except Exception as e:
                     _logger.error("Problem during request creat: %s" % str(e))
-                    #TODO: Error messsage
+                    #TODO: Error message
                     return HttpResponseRedirect(reverse('prodtask:request_table'))
                 return HttpResponseRedirect(reverse('prodtask:input_list_approve',args=(req.reqid,)))
             else:
@@ -1798,11 +1798,11 @@ def request_clone_or_create(request, rid, title, submit_url, TRequestCreateClone
         # Create clone request form
         if (rid):
             try:
-                _logger.debug("Clonning request #%s " % rid)
+                _logger.debug("Cloning request #%s " % rid)
                 values = list(TRequest.objects.values()).get(reqid=rid)
                 form = TRequestCreateCloneForm(values)
             except Exception as e:
-                _logger.debug("Problem with clonning request #%s - %s " % (rid,e))
+                _logger.debug("Problem with cloning request #%s - %s " % (rid,e))
                 return HttpResponseRedirect(reverse('prodtask:request_table'))
         # Create request form
         else:

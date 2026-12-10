@@ -168,7 +168,7 @@ class ProjectMode(object):
         for arch in archs:
             path = TaskDefConstants.DEAFULT_CONTAINER_RELEASE_PATH.format(base=path_base, release=release,project=project,container_name=container_name,arch=arch)
             if not os.path.exists(path):
-                raise Exception(f'Path {path} does not exist, cahce {cache} is missing in CVMFS')
+                raise Exception(f'Path {path} does not exist, cache {cache} is missing in CVMFS')
             cmt_config_from_cvmfs += [name for name in os.listdir(path) if os.path.isdir(os.path.join(path, name))]
         return cmt_config_from_cvmfs
 
@@ -183,7 +183,7 @@ class ProjectMode(object):
                 if os.path.exists(path):
                     break
             if not os.path.exists(path):
-                raise Exception(f'Path {path} does not exist, cahce {cache} is missing in CVMFS')
+                raise Exception(f'Path {path} does not exist, cache {cache} is missing in CVMFS')
             cmt_config_from_cvmfs += [name for name in os.listdir(path) if os.path.isdir(os.path.join(path, name))]
         for cmt_config in cmt_config_from_cvmfs:
             if not re.search(f'^{user_cmt_config}$', cmt_config):

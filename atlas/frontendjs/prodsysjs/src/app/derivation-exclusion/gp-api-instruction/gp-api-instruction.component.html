@@ -36,7 +36,7 @@ json.loads(response.content)</pre>
 <h3>APIs</h3>
 @if (currentAPI ==='gp'){
   <p>
-For Derivation superseded container management following APIs are avalaible:
+For Derivation superseded container management following APIs are available:
 </p>
 <ul>
   <li>
@@ -88,7 +88,7 @@ For Derivation superseded container management following APIs are avalaible:
     <h5>   <a href="https://prodtask-dev.cern.ch/api/datasests_to_delete/?filter=DAOD_EGAM3">datasests_to_delete</a></h5>
 
     A list of all datasets marked for the deletion. The list is taken from a cache, cache is updated daily (GET method).
-    Two optional parameters: filter, return dataset wtih 'filter' in the dataset name. data_type - returns datasets of this data type(mc or data):<br/>
+    Two optional parameters: filter, return dataset with 'filter' in the dataset name. data_type - returns datasets of this data type(mc or data):<br/>
 
     <mat-card appearance="outlined">
         <mat-card-title>
@@ -137,7 +137,7 @@ if result['containers_extented'] != len(containers):
 </ul>
 } @else {
     <p>
-For production activities following APIs are avalaible:
+For production activities following APIs are available:
 </p>
 <ul>
   <li>
@@ -387,7 +387,7 @@ Get the tasks ids by hashstag - return list of task ids which have this hashtag 
             <br/>
             Returns number of events and tasks from DKB as they are shown on
             <a href="https://prodtask-dev.cern.ch/dkb/#/">DKB</a> page.
-            Input for POST reqeust is a json with a single key "search_string" and value as a string to search for in DKB.
+            Input for POST request is a json with a single key "search_string" and value as a string to search for in DKB.
             Return value is a list of dict as shown in example.
  <br/>
 <br/>
@@ -428,7 +428,7 @@ pprint(result)</pre>
             <br/>
             Right now it returns list of task with corresponding info from DKB as they are shown on
             <a href="https://prodtask-dev.cern.ch/dkb/#/">DKB</a> page.
-            Input for POST reqeust is a json with a single key "search_string" and value as a string to search for in DKB.
+            Input for POST request is a json with a single key "search_string" and value as a string to search for in DKB.
             Return value is a list of dict as shown in example. Number of tasks is limited to 10000. In the future more filters and pagination will be added.
  <br/>
 <br/>

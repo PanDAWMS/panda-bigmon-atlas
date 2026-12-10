@@ -387,7 +387,7 @@ class ProductionTaskCreateCloneForm(ModelForm):
 
 def pattern_from_request(reqid):
     """
-    Search for a pattern in pattern request. Pattern is the not hided slice with the dataset
+    Search for a pattern in pattern request. Pattern is the not hidden slice with the dataset
     equal to dataset name in 0 slice
     :param reqid: request with pattern
     :return: [slice_number,outputs]
