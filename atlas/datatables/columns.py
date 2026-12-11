@@ -2,7 +2,6 @@
 from copy import deepcopy
 from django.utils.safestring import mark_safe
 from django.forms.widgets import media_property
-from django.template import Context
 from django.template.loader import select_template
 
 # Django-DataTables
@@ -69,21 +68,21 @@ class CheckboxColumn(Column):
         self.template = select_template(['datatables/checkbox_column.html'])
 
     def render_label(self, bc):
-        c = Context({
+        c = {
             'classes': ' '.join(self.classes),
             'name': self.name or bc.name,
             'value': '__ALL__',
-        })
+        }
         #return mark_safe(self.template.render(c))
         return mark_safe(select_template(['datatables/checkbox_column_label.html']).render(c))
 
     def render_value(self, row, bc):
-        c = Context({
+        c = {
             'classes': ' '.join(self.classes),
             'name': self.name or bc.name,
             'value': getattr(row, 'id', ''),
             'checked': bool(bc.model_field and lookupattr(row, bc.model_field)),
-        })
+        }
         return mark_safe(self.template.render(c))
 
 class ExpandableColumn(Column):

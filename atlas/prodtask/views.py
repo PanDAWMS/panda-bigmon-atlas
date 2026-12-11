@@ -11,7 +11,6 @@ import logging
 from copy import deepcopy
 from django.http import HttpResponse, HttpResponseRedirect, HttpResponseForbidden
 from django.shortcuts import render, redirect
-from django.template import Context
 from django.template.loader import get_template
 from django.template.response import TemplateResponse
 from django.views.decorators.cache import never_cache
@@ -1848,13 +1847,13 @@ def make_request_fast(request, reqid):
 @login_required(login_url=OIDC_LOGIN_URL)
 def home(request):
     tmpl = get_template('prodtask/_index.html')
-    c = Context({'active_app' : 'prodtask', 'title'  : 'Monte Carlo Production Home'})
+    c = {'active_app' : 'prodtask', 'title'  : 'Monte Carlo Production Home'}
     return HttpResponse(tmpl.render(c))
 
 @login_required(login_url=OIDC_LOGIN_URL)
 def about(request):
     tmpl = get_template('prodtask/_about.html')
-    c = Context({'active_app' : 'prodtask', 'title'  : 'Monte Carlo Production about', })
+    c = {'active_app' : 'prodtask', 'title'  : 'Monte Carlo Production about', }
     return HttpResponse(tmpl.render(c))
 
 def step_skipped(step):
