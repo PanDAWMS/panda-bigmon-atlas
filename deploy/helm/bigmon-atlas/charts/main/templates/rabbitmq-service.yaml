@@ -1,0 +1,64 @@
+{{- if .Values.rabbitmq.enabled }}
+# Client-facing service for Celery (amqp://<fullname>-rabbitmq:5672//)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "main.fullname" . }}-rabbitmq
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: ClusterIP
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+      protocol: TCP
+  selector:
+    {{- include "main.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+---
+# Headless service for peer discovery (one DNS record per pod)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "main.fullname" . }}-rabbitmq-headless
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: ClusterIP
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - name: epmd
+      port: 4369
+      targetPort: epmd
+    - name: dist
+      port: 25672
+      targetPort: dist
+  selector:
+    {{- include "main.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+{{- if .Values.rabbitmq.management.enabled }}
+---
+# Management UI (http://...:15672, single admin user from rabbitmq auth)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "main.fullname" . }}-rabbitmq-mgmt
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: {{ .Values.rabbitmq.management.serviceType }}
+  ports:
+    - name: management
+      port: {{ .Values.rabbitmq.management.port }}
+      targetPort: management
+      protocol: TCP
+  selector:
+    {{- include "main.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+{{- end }}
+{{- end }}

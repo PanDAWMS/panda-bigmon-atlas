@@ -1,0 +1,16 @@
+apiVersion: v2
+name: bigmon-atlas
+description: Helm chart for the ATLAS Production System monitoring (panda-bigmon-atlas / prodtask)
+
+type: application
+
+# Chart version (semantic versioning, bump on chart changes)
+version: 0.1.0
+
+# Version of the panda-bigmon-atlas application (keep in sync with pyproject.toml)
+appVersion: "2.2.2"
+
+dependencies:
+  - name: main
+    version: 0.1.0
+    condition: main.enabled

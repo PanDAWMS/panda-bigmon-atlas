@@ -1,0 +1,170 @@
+# Default values for the main subchart.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/pandawms/panda-bigmon-atlas
+  pullPolicy: IfNotPresent
+  tag: "master"
+
+# start the service when the pod starts (false leaves the container idle for debugging)
+autoStart: true
+
+# Keep this aligned with the ingress read timeout. mod_wsgi uses the Apache
+# timeout as its socket-timeout fallback while waiting for a daemon response.
+apache:
+  timeout: 60
+
+# Run `manage.py collectstatic` on container start.
+static:
+  collectstatic: true
+
+# Celery workers for the atlas.celerybackend app, started in the same pod as
+# the web container (they share the env-file configuration and the logs volume).
+celery:
+  enabled: false
+  concurrency: 2
+  beat: false
+  logLevel: info
+
+# In-cluster RabbitMQ cluster for Celery (official rabbitmq image, k8s peer
+# discovery). When enabled, the web/celery containers get PRODSYS_MY_CELERY
+# injected with amqp://<user>:<pass>@<fullname>-rabbitmq:5672//, which
+# overrides the value from secrets.env (process environment wins).
+rabbitmq:
+  enabled: false
+  image:
+    repository: docker.io/library/rabbitmq
+    tag: "4.1-management"
+    pullPolicy: IfNotPresent
+  # 1 seed node + 2 cluster workers, mirroring the current VM setup
+  replicas: 3
+  auth:
+    username: prodsys
+    # Set inline, or leave empty to have Helm generate one (kept stable on
+    # upgrades via lookup), or reference an existing secret with keys
+    # username, password and erlang-cookie.
+    password: ""
+    existingSecret: ""
+  persistence:
+    enabled: true
+    class: ""
+    size: 5Gi
+  management:
+    # management plugin + UI service
+    enabled: true
+    serviceType: ClusterIP
+    port: 15672
+  resources: {}
+
+# Deployment configuration for ATLAS_CONFIG_DIR (deploy/config/*.env).
+# By default the chart creates a Secret from `config.files` (keys must be
+# common.env, local.env, secrets.env). Alternatively reference an existing
+# secret with `existingSecret`.
+config:
+  existingSecret: ""
+  files: {}
+  #  common.env: |
+  #    PRODSYS_PANDA_DB_SCHEMA=ATLAS_PANDA_TB
+  #    ...
+  #  local.env: |
+  #    PRODSYS_LOG_ROOT=/data/logs/
+  #  secrets.env: |
+  #    PRODSYS_MY_SECRET_KEY='...'
+
+# Host certificate secret mounted at /run/prodsys/certs (hostcert.pem,
+# hostkey.pem). Defaults to <global.secret>-bigmon-atlas-certs. The image ENV
+# ATLAS_CONFIG_DIR local.env must point PRODSYS_CERT_PEM_PATH /
+# PRODSYS_CERT_KEY_PEM_PATH at these files.
+certs:
+  existingSecret: ""
+
+# Extra container environment variables (rendered with toYaml).
+env: {}
+
+# Extra envFrom secretRefs (e.g. for PRODSYS_* overrides, bigpanda token...).
+envFromSecrets: []
+
+# hostname for external access (used for Route and Apache ServerName)
+hostName: "FIXME"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext: {}
+
+securityContext: {}
+
+persistentvolume:
+  create: false
+  # storageClassName for the created PV/PVC or volumeClaimTemplates
+  class: ""
+  path: "/mnt/bigmon-atlas-logs"
+  size: 5Gi
+  selector: true
+  sharedPvcName: ""
+  subPath: ""
+  # Use a directory named after the pod below subPath. Required when multiple
+  # replicas share the same PVC and write rotating log files.
+  perPodSubPath: false
+
+service:
+  type: ClusterIP
+  httpsPort: 443
+
+ingress:
+  enabled: false
+  className: ""
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    spec.ingressClassName: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/secure-backends: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "360"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "360"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/client-body-buffer-size: "10m"
+
+  hosts:
+    - domain: cern.ch
+      hostOverride: ""
+      paths:
+        - path: /
+          pathType: Prefix
+
+  tls:
+    - secretName: ""
+      hosts:
+        - domain: cern.ch
+          hostOverride: ""
+
+route:
+  enabled: false
+  ### configuration for OKD
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: None
+
+resources: {}
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

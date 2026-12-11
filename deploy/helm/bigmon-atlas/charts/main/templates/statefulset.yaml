@@ -1,0 +1,242 @@
+# pv
+{{- if .Values.persistentvolume.create }}
+kind: PersistentVolume
+apiVersion: v1
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+      {{- include "main.labels" . | nindent 4 }}
+spec:
+  storageClassName: {{ .Values.persistentvolume.class }}
+  capacity:
+    storage: {{ .Values.persistentvolume.size }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Delete
+  hostPath:
+    path: {{ .Values.persistentvolume.path }}
+---
+# pv claim
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+spec:
+  storageClassName: {{ .Values.persistentvolume.class }}
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: {{ .Values.persistentvolume.size }}
+  {{- if .Values.persistentvolume.selector }}
+  selector:
+    matchLabels:
+      {{- include "main.selectorLabels" . | nindent 6 }}
+  {{- end }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  serviceName: {{ include "main.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "main.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "main.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "main.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.persistentvolume.perPodSubPath }}
+      initContainers:
+        - name: create-log-directory
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - mkdir -p "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}";
+              chmod 0777 "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}"
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          volumeMounts:
+            - name: {{ include "main.fullname" . }}-logs
+              mountPath: /mnt/shared-logs
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          command: ["/bin/sh", "-c"]
+          args:
+            - >-
+              mkdir -p /data/deft/config ;
+              cp /data/deft/configmap/* /data/deft/config/ ;
+              python /data/deft/config/process_template.py ;
+              cp /data/deft/config/00-httpd.conf /etc/httpd/conf.d/prodtask-atlas.conf ;
+              rm -f /etc/httpd/conf.d/ssl.conf ;
+              sed -i 's/^Listen 80/#Listen 80/' /etc/httpd/conf/httpd.conf ;
+              mkdir -p /data/deft/atlas/static_media /data/deft/atlas/static_media2 /data/logs/json ;
+              chmod -R 777 /data/logs ;
+              cd /data/deft/atlas ;
+              {{- if .Values.static.collectstatic }}
+              python manage.py collectstatic --noinput ;
+              {{- end }}
+              {{- if and .Values.autoStart .Values.celery.enabled }}
+              /opt/uv/venv/bin/celery -A celerybackend worker -l {{ .Values.celery.logLevel }} --concurrency={{ .Values.celery.concurrency }} >> /data/logs/celery-worker.log 2>&1 &
+              {{- if .Values.celery.beat }}
+              /opt/uv/venv/bin/celery -A celerybackend beat -l {{ .Values.celery.logLevel }} --scheduler django_celery_beat.schedulers:DatabaseScheduler >> /data/logs/celery-beat.log 2>&1 &
+              {{- end }}
+              {{- end }}
+              {{- if .Values.autoStart }}
+              exec httpd -D FOREGROUND
+              {{- else }}
+              sleep infinity & wait
+              {{- end }}
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: 8443
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 8443
+            initialDelaySeconds: 120
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          envFrom:
+            {{- range .Values.envFromSecrets }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ATLAS_HOST
+              value: {{ .Values.hostName | quote }}
+            - name: ATLAS_HTTPS_PORT
+              value: "8443"
+            - name: ATLAS_APACHE_TIMEOUT
+              value: {{ .Values.apache.timeout | quote }}
+            - name: ATLAS_APP_DIR
+              value: /data/deft/atlas
+            - name: ATLAS_STATIC_ROOT
+              value: /data/deft/atlas/static_media
+            - name: ATLAS_WSGI_PROCESSES
+              value: "1"
+            - name: ATLAS_WSGI_THREADS
+              value: "5"
+            - name: ATLAS_CERT_PEM_PATH
+              value: /run/prodsys/certs/hostcert.pem
+            - name: ATLAS_CERT_KEY_PEM_PATH
+              value: /run/prodsys/certs/hostkey.pem
+            {{- if .Values.rabbitmq.enabled }}
+            # Overrides PRODSYS_MY_CELERY from secrets.env (process
+            # environment wins over ATLAS_CONFIG_DIR env files).
+            - name: PRODSYS_MY_CELERY
+              value: {{ include "main.rabbitmqBrokerUrl" . | quote }}
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+              - name: {{ include "main.fullname" . }}-logs
+                mountPath: /data/logs
+                {{- if .Values.persistentvolume.perPodSubPath }}
+                subPathExpr: "{{ if .Values.persistentvolume.subPath }}{{ .Values.persistentvolume.subPath }}/{{ end }}$(POD_NAME)"
+                {{- else if .Values.persistentvolume.subPath }}
+                subPath: {{ .Values.persistentvolume.subPath }}
+                {{- end }}
+              - name: {{ include "main.fullname" . }}-sandbox
+                mountPath: /data/deft/configmap
+              - name: {{ include "main.fullname" . }}-envs
+                mountPath: /data/config
+              - name: {{ include "main.fullname" . }}-certs
+                mountPath: /run/prodsys/certs
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: {{ include "main.fullname" . }}-sandbox
+          configMap:
+              name: {{ include "main.fullname" . }}-sandbox
+        - name: {{ include "main.fullname" . }}-envs
+          secret:
+              secretName: {{ include "main.envsSecretName" . }}
+        - name: {{ include "main.fullname" . }}-certs
+          {{- if .Values.global.existingTlsSecret }}
+          secret:
+              secretName: {{ .Values.global.existingTlsSecret }}
+              items:
+                # Map the TLS keys to the filenames prodtask expects
+                - key: tls.crt
+                  path: hostcert.pem
+                - key: tls.key
+                  path: hostkey.pem
+          {{- else }}
+          secret:
+              secretName: {{ include "main.certsSecretName" . }}
+          {{- end }}
+  {{- if .Values.persistentvolume.create }}
+        - name: {{ include "main.fullname" . }}-logs
+          persistentVolumeClaim:
+            claimName: {{ include "main.fullname" . }}
+  {{- else if .Values.persistentvolume.sharedPvcName }}
+        - name: {{ include "main.fullname" . }}-logs
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistentvolume.sharedPvcName }}
+  {{- else }}
+  volumeClaimTemplates:
+    - metadata:
+        name: {{ include "main.fullname" . }}-logs
+      spec:
+        storageClassName: {{ .Values.persistentvolume.class }}
+        accessModes:
+          - "ReadWriteOnce"
+        resources:
+          requests:
+            storage: {{ .Values.persistentvolume.size }}
+  {{- end }}

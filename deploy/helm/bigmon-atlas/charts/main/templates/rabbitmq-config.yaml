@@ -1,0 +1,25 @@
+{{- if .Values.rabbitmq.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "main.fullname" . }}-rabbitmq-config
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+data:
+  enabled_plugins: |
+    [rabbitmq_management,rabbitmq_peer_discovery_k8s].
+  rabbitmq.conf: |
+    loopback_users = none
+    cluster_formation.peer_discovery_backend = rabbit_peer_discovery_k8s
+    cluster_formation.k8s.host = {{ include "main.fullname" . }}-rabbitmq-headless.{{ .Release.Namespace }}.svc.cluster.local
+    cluster_formation.k8s.address_type = hostname
+    cluster_formation.k8s.hostname_suffix = .{{ include "main.fullname" . }}-rabbitmq-headless.{{ .Release.Namespace }}.svc.cluster.local
+    cluster_formation.k8s.use_service_account = true
+    cluster_formation.node_cleanup.interval = 10
+    cluster_formation.node_cleanup.only_log_warning = true
+    cluster_partition_handling = autoheal
+    vm_memory_high_watermark.relative = 0.6
+    {{- if .Values.rabbitmq.management.enabled }}
+    management.tcp.port = 15672
+    {{- end }}
+{{- end }}

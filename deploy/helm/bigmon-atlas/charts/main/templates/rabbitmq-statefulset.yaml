@@ -1,0 +1,150 @@
+{{- if .Values.rabbitmq.enabled }}
+{{- $fullname := include "main.fullname" . }}
+{{- $headless := printf "%s-rabbitmq-headless" $fullname }}
+{{- $secretName := default (printf "%s-rabbitmq" $fullname) .Values.rabbitmq.auth.existingSecret }}
+# RabbitMQ cluster: seed node first (StatefulSet OrderedReady), workers join
+# via k8s peer discovery, mirroring the 1 master + 2 workers VM setup.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}-rabbitmq
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.rabbitmq.replicas }}
+  serviceName: {{ $headless }}
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      {{- include "main.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: rabbitmq
+  template:
+    metadata:
+      labels:
+        {{- include "main.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: rabbitmq
+    spec:
+      serviceAccountName: {{ $fullname }}-rabbitmq
+      initContainers:
+        - name: erlang-cookie
+          image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
+          imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - >-
+              install -m 0400 -o 999 -g 999 /cookies/.erlang.cookie /var/lib/rabbitmq/.erlang.cookie ||
+              cp /cookies/.erlang.cookie /var/lib/rabbitmq/.erlang.cookie &&
+              chmod 0400 /var/lib/rabbitmq/.erlang.cookie
+          volumeMounts:
+            - name: cookie
+              mountPath: /cookies
+            - name: data
+              mountPath: /var/lib/rabbitmq
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rabbitmq
+          image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
+          imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: RABBITMQ_USE_LONGNAME
+              value: "true"
+            - name: RABBITMQ_NODENAME
+              value: "rabbit@$(POD_NAME).{{ $headless }}.$(POD_NAMESPACE).svc.cluster.local"
+            {{- if not .Values.rabbitmq.auth.existingSecret }}
+            # Creates the single admin user on the seed node (first boot);
+            # cluster workers replicate the user database.
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: username
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: password
+            {{- end }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+              protocol: TCP
+            - name: epmd
+              containerPort: 4369
+              protocol: TCP
+            - name: dist
+              containerPort: 25672
+              protocol: TCP
+            {{- if .Values.rabbitmq.management.enabled }}
+            - name: management
+              containerPort: 15672
+              protocol: TCP
+            {{- end }}
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/rabbitmq/rabbitmq.conf
+              subPath: rabbitmq.conf
+            - name: config
+              mountPath: /etc/rabbitmq/enabled_plugins
+              subPath: enabled_plugins
+            - name: data
+              mountPath: /var/lib/rabbitmq
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $fullname }}-rabbitmq-config
+        - name: cookie
+          secret:
+            secretName: {{ $secretName }}
+            items:
+              - key: erlang-cookie
+                path: .erlang.cookie
+            defaultMode: 0400
+  {{- if .Values.rabbitmq.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: {{ .Values.rabbitmq.persistence.class }}
+        accessModes:
+          - "ReadWriteOnce"
+        resources:
+          requests:
+            storage: {{ .Values.rabbitmq.persistence.size }}
+  {{- else }}
+        - name: data
+          emptyDir: {}
+  {{- end }}
+{{- end }}

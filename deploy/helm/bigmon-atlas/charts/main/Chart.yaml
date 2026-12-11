@@ -1,0 +1,9 @@
+apiVersion: v2
+name: main
+description: Subchart running the panda-bigmon-atlas web application (httpd/mod_wsgi) and optional celery workers
+
+type: application
+
+version: 0.1.0
+
+appVersion: "2.2.2"

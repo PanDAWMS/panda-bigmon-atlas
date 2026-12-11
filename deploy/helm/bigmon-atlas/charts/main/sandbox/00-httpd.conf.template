@@ -1,0 +1,48 @@
+# Apache configuration for panda-bigmon-atlas, rendered by process_template.py
+# from the pod environment at container start.
+
+LoadModule wsgi_module "/opt/uv/mod_wsgi/current/mod_wsgi.so"
+
+Listen ${ATLAS_HTTPS_PORT}
+
+ServerName ${ATLAS_HOST}
+Timeout ${ATLAS_APACHE_TIMEOUT}
+KeepAlive On
+WSGISocketPrefix run/wsgi.prodtask.atlas
+
+LogLevel info
+ErrorLog /dev/stderr
+TransferLog /dev/stdout
+
+<VirtualHost *:${ATLAS_HTTPS_PORT}>
+    SSLEngine on
+    SSLCertificateFile ${ATLAS_CERT_PEM_PATH}
+    SSLCertificateKeyFile ${ATLAS_CERT_KEY_PEM_PATH}
+    # Keep the socket timeout in sync with the ingress read timeout.
+    WSGIDaemonProcess prodtask-atlas processes=${ATLAS_WSGI_PROCESSES} threads=${ATLAS_WSGI_THREADS} python-home=/opt/uv/venv socket-timeout=${ATLAS_APACHE_TIMEOUT} memory-limit=5000000000
+    WSGIProcessGroup prodtask-atlas
+    WSGIApplicationGroup %{GLOBAL}
+    WSGIPassAuthorization On
+
+    Alias /static/ ${ATLAS_STATIC_ROOT}/
+    <Directory ${ATLAS_STATIC_ROOT}>
+        Require all granted
+    </Directory>
+
+    WSGIScriptAlias / ${ATLAS_APP_DIR}/wsgi.py
+
+    <Directory ${ATLAS_APP_DIR}>
+        <Files wsgi.py>
+            Require all granted
+        </Files>
+    </Directory>
+
+    <Location "/">
+        Require all granted
+    </Location>
+</VirtualHost>
+
+### for Computer.Security @ CERN
+RewriteEngine on
+RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK)
+RewriteRule .* - [F]

@@ -1,0 +1,43 @@
+# Default values for the bigmon-atlas umbrella chart.
+# Per-environment overrides live in values/*.yaml (see values/values-atlas-testbed.yaml).
+
+global:
+  # Base name for secrets created outside this chart (certs).
+  secret: "panda-secrets"
+  # Set to the name of an existing TLS secret (e.g. cert-manager issued) to use
+  # its tls.crt/tls.key as the Apache host certificate. When empty the chart
+  # uses "<global.secret>-bigmon-atlas-certs" which must contain
+  # hostcert.pem and hostkey.pem.
+  existingTlsSecret: ""
+
+main:
+  enabled: true
+
+  image:
+    tag: "master"
+
+  autoStart: true
+
+  #persistentvolume:
+  #  create: false
+  #  sharedPvcName: panda-shared-logs
+  #  subPath: bigmon-atlas-logs
+  #  size: 20Gi
+
+  ingress:
+    enabled: true
+    hosts:
+      - domain: cern.ch
+        # hostOverride: prodtask-tb.cern.ch
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: ""
+        hosts:
+          - domain: cern.ch
+            # hostOverride: prodtask-tb.cern.ch
+
+  # use Route class to expose the service (OpenShift)
+  route:
+    enabled: false

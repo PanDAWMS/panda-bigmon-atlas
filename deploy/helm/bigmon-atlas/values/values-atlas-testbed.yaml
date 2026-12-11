@@ -1,0 +1,62 @@
+# Example values for the ATLAS testbed deployment of panda-bigmon-atlas.
+#
+# Install with:
+#   helm install prodtask-tb deploy/helm/bigmon-atlas \
+#     -f deploy/helm/bigmon-atlas/values/values-atlas-testbed.yaml
+
+main:
+  image:
+    tag: "master"
+
+  hostName: prodtask-tb.cern.ch
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+  persistentvolume:
+    create: false
+    sharedPvcName: panda-shared-logs
+    subPath: bigmon-atlas-logs
+    size: 20Gi
+
+  # Celery workers for the prodtask backend queues.
+  celery:
+    enabled: true
+    concurrency: 2
+    beat: true
+
+  # Deployment configuration. Preferred: point to an existing secret that
+  # contains common.env, local.env and secrets.env (see deploy/config/*.example).
+  config:
+    existingSecret: panda-secrets-bigmon-atlas-envs
+  # Alternatively inline the files:
+  # config:
+  #   files:
+  #     common.env: |
+  #       PRODSYS_PANDA_DB_SCHEMA=ATLAS_PANDA_TB
+  #       ...
+  #     local.env: |
+  #       PRODSYS_LOG_ROOT=/data/logs/
+  #       PRODSYS_CERT_PEM_PATH=/run/prodsys/certs/hostcert.pem
+  #       PRODSYS_CERT_KEY_PEM_PATH=/run/prodsys/certs/hostkey.pem
+  #     secrets.env: |
+  #       PRODSYS_MY_SECRET_KEY='...'
+
+  ingress:
+    enabled: true
+    hosts:
+      - domain: cern.ch
+        hostOverride: prodtask-tb.cern.ch
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: ""
+        hosts:
+          - domain: cern.ch
+            hostOverride: prodtask-tb.cern.ch
