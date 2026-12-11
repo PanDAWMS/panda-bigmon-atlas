@@ -414,7 +414,7 @@ def fill_steptemplate_from_gsprd(gsprd_link, version='2.0'):
             url, xls_format = get_key_by_url(gsprd_link)
             excel_dict = excel_parser.open_by_key(url,xls_format)[0]
         except Exception as e:
-            raise RuntimeError("Problem with link openning, \n %s" % e)
+            raise RuntimeError("Problem with link opening, \n %s" % e)
         try:
             result = translate_excl_to_dict(excel_dict, version)
             return result
@@ -427,7 +427,7 @@ def fill_steptemplate_from_file(file_obj, version='2.0'):
             excel_parser = XlrParser()
             excel_dict = excel_parser.open_by_open_file(file_obj)[0]
         except Exception as e:
-            raise RuntimeError("Problem with file openning, \n %s" % e)
+            raise RuntimeError("Problem with file opening, \n %s" % e)
         try:
             result = translate_excl_to_dict(excel_dict, version)
             return result

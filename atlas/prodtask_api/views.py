@@ -132,7 +132,7 @@ def create_slice(request):
     """
     Create a slice based on a pattern. User has to be the "production_request" owner. Steps should contain dictionary of step
     names which should be copied from the pattern slice as well as modified fields, e.g. {'Simul':{'container_name':'some.container.name'}}
-       :param production_request: Prodcution request ID. Required
+       :param production_request: Production request ID. Required
        :param pattern_slice: Pattern slice number. Required
        :param pattern_request: Pattern slice number. Required
        :param steps: Dictionary of steps to be copied from pattern slice. Required

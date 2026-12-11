@@ -489,7 +489,7 @@ class Worksheet(object):
         self.resize(rows=self.row_count + rows)
 
     def add_cols(self, cols):
-        """Adds colums to worksheet.
+        """Adds columns to worksheet.
 
         :param cols: Columns number to add.
         """

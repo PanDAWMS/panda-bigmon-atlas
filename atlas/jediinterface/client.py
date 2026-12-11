@@ -348,7 +348,7 @@ class JEDIClient(JEDITaskActionInterface, JEDIJobsActionInterface, JEDIRuleActio
 
     # change split rule for task
     def changeTaskSplitRule(self, jediTaskID, ruleName, ruleValue):
-        """Change split rule fo task
+        """Change split rule for task
         """
         # instantiate curl
         data = {'task_id': int(jediTaskID),

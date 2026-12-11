@@ -125,7 +125,7 @@ def step_approve_action(step):
             try:
                 create_predefinition_action(step)
             except Exception as e:
-                _logger.error("Problem with pre defintion action %s" % str(e))
+                _logger.error("Problem with pre definition action %s" % str(e))
     step.status = 'Approved'
     step.save()
 

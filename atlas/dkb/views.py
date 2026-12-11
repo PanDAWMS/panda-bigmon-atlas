@@ -301,10 +301,10 @@ def get_format_by_request(search_dict):
 
     es_search = DEFAULT_SEARCH['search'](**DEFAULT_SEARCH['prod'])
     aggregs = es_search.update_from_dict(query)
-    exexute = aggregs.execute()
+    executed = aggregs.execute()
     result = []
-    if exexute.aggs:
-        for x in exexute.aggs.format.buckets:
+    if executed.aggs:
+        for x in executed.aggs.format.buckets:
             result.append(x.key)
     return result
 
@@ -863,12 +863,12 @@ def derivation_stat_nested(project, ami, output):
           }
         }
     aggregs = es_search.update_from_dict(query)
-    exexute =  aggregs.execute()
-    total = exexute.aggregations.output.not_deleted.format.doc_count
-    result_events = exexute.aggregations.output.not_deleted.format.sum_events.value
-    result_bytes = exexute.aggregations.output.not_deleted.format.sum_bytes.value
-    input_bytes = exexute.aggregations.output.not_deleted.format.task.input_bytes.value
-    input_events = exexute.aggregations.output.not_deleted.format.task.input_events.value
+    executed =  aggregs.execute()
+    total = executed.aggregations.output.not_deleted.format.doc_count
+    result_events = executed.aggregations.output.not_deleted.format.sum_events.value
+    result_bytes = executed.aggregations.output.not_deleted.format.sum_bytes.value
+    input_bytes = executed.aggregations.output.not_deleted.format.task.input_bytes.value
+    input_events = executed.aggregations.output.not_deleted.format.task.input_events.value
     ratio = 0
     if input_bytes != 0:
         ratio = float(result_bytes)/float(input_bytes)

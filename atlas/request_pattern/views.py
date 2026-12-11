@@ -122,7 +122,7 @@ def slice_pattern_steps(request,slice):
 @permission_classes((IsAuthenticated,))
 def slice_pattern_save_steps(request,slice):
     result = {'sucess':True}
-    CHANGABLE = ['input_format', 'output_formats', 'tag','nEventsPerJob','project_mode','nFilesPerJob','nGBPerJob','maxFailure','container_name','onlyTagsForFC']
+    CHANGEABLE = ['input_format', 'output_formats', 'tag','nEventsPerJob','project_mode','nFilesPerJob','nGBPerJob','maxFailure','container_name','onlyTagsForFC']
     slice = InputRequestList.objects.get(request=29269, slice=slice)
     if request.data['pattern_in_use']:
         slice.is_hide = False
@@ -141,7 +141,7 @@ def slice_pattern_save_steps(request,slice):
         for step in steps:
             if int(step.id) in step_dict:
                 step_changed = False
-                for x in CHANGABLE:
+                for x in CHANGEABLE:
                     if step.get_task_config(x) != step_dict[int(step.id)][x]:
                         message.append('{'+str(x) + ':' + str(step.get_task_config(x))+'} => {'+str(x) + ':' + str(step_dict[int(step.id)][x])+'}')
                         if step_dict[int(step.id)][x] is None:

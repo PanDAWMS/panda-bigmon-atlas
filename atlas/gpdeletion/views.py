@@ -145,7 +145,7 @@ def apply_extension(container, number_of_extension, user, message):
         gp.extensions_number = 0
     gp.save()
     _logger.info(
-        'GP extension by {user} for {container} on {number_of_extension} with messsage {message}'.format(user=user, container=container,
+        'GP extension by {user} for {container} on {number_of_extension} with message {message}'.format(user=user, container=container,
                                                                                    number_of_extension=number_of_extension,message=message))
     _jsonLogger.info('Request for derivation container extension for: {message}'.format(message=message), extra={'user':user,'container':container,'number_of_extension':number_of_extension})
 
@@ -871,7 +871,7 @@ def extension_api(request):
     Increase by "number_of_extensions"  for each container in "containers" list with "message"
     Post data must contain two fields message and containers, e.g.:
     {"message":"Test","containers":['container1','container2']}\n
-    :return is {'containers_extented': number of containers extented,'containers_with_problems': list of containers with problems}
+    :return is {'containers_extended': number of containers extended,'containers_with_problems': list of containers with problems}
 """
     containers_extended = 0
     containers_with_problems = []
@@ -888,7 +888,7 @@ def extension_api(request):
                 containers_with_problems.append((container, str(e)))
     except Exception as e:
         return HttpResponseBadRequest(e)
-    return Response({'containers_extented': containers_extended,'containers_with_problems': containers_with_problems})
+    return Response({'containers_extended': containers_extended,'containers_with_problems': containers_with_problems})
 
 @api_view(['POST'])
 @authentication_classes((TokenAuthentication, BasicAuthentication, SessionAuthentication))
@@ -899,7 +899,7 @@ def extension_container_api(request):
     Increase by "number_of_extensions"  for each container in "period_container"  with "message"
     Post data must contain two fields message and period_container, e.g.:
     {"message":"Test","period_container":'container'}\n
-    :return is {'containers_extented': number of containers extented,'containers_with_problems': list of containers with problems}
+    :return is {'containers_extended': number of containers extended,'containers_with_problems': list of containers with problems}
 """
     containers_extended = 0
     containers_with_problems = []
@@ -919,7 +919,7 @@ def extension_container_api(request):
                 containers_with_problems.append((container, str(e)))
     except Exception as e:
         return HttpResponseBadRequest(e)
-    return Response({'containers_extented': containers_extended,'containers_with_problems': containers_with_problems})
+    return Response({'containers_extended': containers_extended,'containers_with_problems': containers_with_problems})
 
 
 class UnixEpochDateField(serializers.DateTimeField):
@@ -1049,7 +1049,7 @@ class ListGroupProductionDeletionForUsersView(generics.ListAPIView):
     """
         Return the list of containers for selected output_format and selected data_type\n
         * output_format: Output format. Example: "DAOD_BPHY1". Required\n
-        * data_type: 'mc' or 'data'. Example: "data". Requied
+        * data_type: 'mc' or 'data'. Example: "data". Required
     """
 
     serializer_class = GroupProductionDeletionUserSerializer

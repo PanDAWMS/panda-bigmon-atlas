@@ -6,7 +6,7 @@ Created on Feb 26, 2014
 
 class ConfigParser(object):
     '''
-    Pares config file tipe of 
+    Parses config file type of 
     #comment
     key1:value1
     key2:value2

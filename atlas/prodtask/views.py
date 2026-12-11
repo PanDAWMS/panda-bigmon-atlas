@@ -273,7 +273,7 @@ def create_steps(prodsys_async_task, slice_steps, reqid, STEPS=StepExecution.STE
         try:
             create_predefinition_action(step_to_check)
         except Exception as e:
-            _logger.error("Problem with pre defintion action %s" % str(e))
+            _logger.error("Problem with pre definition action %s" % str(e))
 
     def events_per_input_file(index, STEPS, task_config, parent_step):
         if index == 0:
@@ -1901,7 +1901,7 @@ def get_full_patterns():
     task_configs = {}
     patterns = list(InputRequestList.objects.filter(request=29269).order_by('slice'))
     steps = list(StepExecution.objects.filter(request=29269).order_by('id'))
-    CHANGABLE = ['nEventsPerJob', 'project_mode', 'nFilesPerJob', 'nGBPerJob',
+    CHANGEABLE = ['nEventsPerJob', 'project_mode', 'nFilesPerJob', 'nGBPerJob',
                  'maxFailure','container_name','onlyTagsForFC']
     NON_DEFAULT = ['input_format', 'output_formats']
     for step in steps:
@@ -1915,7 +1915,7 @@ def get_full_patterns():
             tag_step = []
             for task_config in task_config_steps:
                 parameters = []
-                for x in CHANGABLE:
+                for x in CHANGEABLE:
                     parameters.append((x,task_config.get(x,'')))
                 for x in NON_DEFAULT:
                     if task_config.get(x,''):
@@ -2099,7 +2099,7 @@ def request_table_view(request, rid=None, show_hidden=False):
                 return HttpResponseRedirect(f'/ng/analysis-request/{rid}')
             #steps_db =
             ref_link_short = cur_request.ref_link.rsplit('/',1)[-1]
-            _logger.debug(form_request_log(rid,request,'Start prepare data fro request page'))
+            _logger.debug(form_request_log(rid,request,'Start prepare data for request page'))
             long_description = cur_request.info_field('long_description')
             original_spreadsheet = cur_request.info_field('data_source')
             if cur_request.request_type != 'MC':
@@ -2574,7 +2574,7 @@ def request_table_view(request, rid=None, show_hidden=False):
                 has_deft_problem = True
             else:
                 has_deft_problem = False
-            _logger.debug(form_request_log(rid,request,'Finish prepare data fro request page'))
+            _logger.debug(form_request_log(rid,request,'Finish prepare data for request page'))
             train_pattern_list = []
             # try:
             #     if cur_request.request_type == 'MC':

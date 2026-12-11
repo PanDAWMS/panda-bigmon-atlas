@@ -117,7 +117,7 @@
 
 
 {% block body %}
-<!-- TODO: Replace next tables by independet from field objects   -->
+<!-- TODO: Replace next tables by independent from field objects   -->
 
 <div style="display:none">
     <input type="hidden" id="doColor" />
@@ -611,7 +611,7 @@ function saveChangesAsync(sendData){
 
                                     if (isApprove) {
                                         if (slices.length > 0){
-                                            $("#approveDialog").append($('<p/>').html("Sucessfully approved slices: " + slices.toString() + additionalComment));
+                                            $("#approveDialog").append($('<p/>').html("Successfully approved slices: " + slices.toString() + additionalComment));
                                             $("#approveDialog").attr("title", "Steps approved");
                                             for (i = 0; i < slices.length; i++) {
                                                 $("#aprroveLabel".concat(slices[i])).css({'color': 'greenyellow'}).html("Submitted");
@@ -624,7 +624,7 @@ function saveChangesAsync(sendData){
 
 
                                     } else {
-                                        $("#approveDialog").append($('<p/>').html("Sucessfully saved slices: " + slices.toString() + additionalComment));
+                                        $("#approveDialog").append($('<p/>').html("Successfully saved slices: " + slices.toString() + additionalComment));
                                         $("#approveDialog").attr("title", "Steps saved");
                                     }
 
@@ -779,7 +779,7 @@ function saveChangesWithInput(isApprove, doSplit, sendData, doReload, startFindi
                             }
                         }
                         if (isApprove) {
-                            $("#approveDialog").append($('<p/>').html("Sucessfully approved slices: " + slicesTotal.toString() + additionalComment));
+                            $("#approveDialog").append($('<p/>').html("Successfully approved slices: " + slicesTotal.toString() + additionalComment));
                             $("#approveDialog").attr("title", "Steps approved");
                             for (i = 0; i < slicesTotal.length; i++) {
                                 $("#aprroveLabel".concat(slicesTotal[i])).css({'color': 'greenyellow'}).html("Submitted");
@@ -787,7 +787,7 @@ function saveChangesWithInput(isApprove, doSplit, sendData, doReload, startFindi
                             }
 
                         } else {
-                            $("#approveDialog").append($('<p/>').html("Sucessfully saved slices: " + slicesTotal.toString()));
+                            $("#approveDialog").append($('<p/>').html("Successfully saved slices: " + slicesTotal.toString()));
                             $("#approveDialog").attr("title", "Steps saved");
                         }
 
@@ -1356,7 +1356,7 @@ function saveChangesWithInput(isApprove, doSplit, sendData, doReload, startFindi
                         $( "#waitingDialog" ).dialog('close');
                         var slices = $.evalJSON(data).slices;
                         if(slices.length >0){
-                            $("#approveDialog>span").text("Sucessfully update slices: ".concat(slices.toString()));
+                            $("#approveDialog>span").text("Successfully update slices: ".concat(slices.toString()));
                             $("#approveDialog").attr("title","Steps updated");
                             $("#approveDialog").dialog("open");
                         }
@@ -1444,7 +1444,7 @@ function saveChangesWithInput(isApprove, doSplit, sendData, doReload, startFindi
                             comment=notChangedSlices.length + ' slices were not changed: ' + notChangedSlices.toString()+'\n';
                         }
                     }
-                    comment="Sucessfully saved slices: " + slices.toString()+'\n';
+                    comment="Successfully saved slices: " + slices.toString()+'\n';
 
                 }
 
@@ -1739,7 +1739,7 @@ function saveChangesWithInput(isApprove, doSplit, sendData, doReload, startFindi
                                 alert("Not enough rights for this action");
 
                             } else {
-                                alert('Some problems occured: ' +error);
+                                alert('Some problems occurred: ' +error);
 
                             }
 
