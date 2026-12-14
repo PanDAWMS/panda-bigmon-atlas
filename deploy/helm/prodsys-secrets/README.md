@@ -6,69 +6,60 @@ chart pattern (deployed manually, not tracked by ArgoCD):
 
     helm upgrade panda-secrets secrets/ -f secrets/values-secret.yaml
 
-The chart-side additions (template + placeholder values) are ready in
-`deploy/helm/prodsys-secrets/` of the panda-bigmon-atlas repository: copy
-`templates/prodsys.yaml` into `secrets/templates/`, `files/prodsys_certs/`
-into `secrets/files/`, and merge `values-prodsys-block.yaml` into
-`secrets/values.yaml` (committed version keeps the FIXME placeholders).
+No secret values are retyped anywhere: everything is ingested as **files**
+from the live panda-k8s checkout. Copy the files listed below — the
+committed version of the secrets chart only contains README placeholders.
 
-## 1. Host certificate (Apache / TLS)
+## Chart-side additions (this directory)
 
-| what | where |
+Copy into the panda-k8s repository when opening the PR:
+
+| this file | panda-k8s target |
 |---|---|
-| `hostcert.pem` + `hostkey.pem` (PEM, unencrypted key) for the testbed hostname, e.g. `prodtask-tb.cern.ch` | `secrets/files/prodsys_certs/` in the **live** checkout only |
+| `templates/prodsys.yaml` | `secrets/templates/prodsys.yaml` |
+| `files/prodsys_certs/README` | `secrets/files/prodsys_certs/README` |
+| `files/prodsys_env/README` | `secrets/files/prodsys_env/README` |
+| `files/prodsys_oidc/README` | `secrets/files/prodsys_oidc/README` |
+| `values-prodsys-block.yaml` | merge into `secrets/values.yaml` |
 
-- Regular CERN CA host certificate (the same kind the VM deployment used).
-- The chart mounts it at `/run/prodsys/certs/{hostcert.pem,hostkey.pem}` and
-  Apache uses it for the HTTPS listener (:8443).
-- Alternative: a `kubernetes.io/tls` secret created outside the chart — set
-  `prodsys.existingTlsSecret` (secrets chart) / `main.global.existingTlsSecret`
-  (prodsys chart) and skip the files.
-- A CERN Grid hostcert/hostkey pair works; make sure the key file has no
-  passphrase.
+## Files to put in the live checkout (private)
 
-## 2. CERN SSO OIDC client (Application Portal)
+| file | source | target in panda-k8s checkout |
+|---|---|---|
+| `common.env` | `deploy/config/common.env` | `secrets/files/prodsys_env/common.env` |
+| `local.env` | `deploy/config/local.env` | `secrets/files/prodsys_env/local.env` |
+| `secrets.env` | `deploy/config/secrets.env` | `secrets/files/prodsys_env/secrets.env` |
+| `oidc_secrets.conf` | VM: `/etc/httpd/conf/oidc_secrets.conf` | `secrets/files/prodsys_oidc/oidc_secrets.conf` |
+| `hostcert.pem` | CERN CA host cert for the testbed hostname | `secrets/files/prodsys_certs/hostcert.pem` |
+| `hostkey.pem` | matching key, PEM, no passphrase | `secrets/files/prodsys_certs/hostkey.pem` |
 
-| what | where |
-|---|---|
-| Client secret of a **confidential** OIDC client (e.g. `atlas-prodtask`) | `prodsys.oidc.clientSecret` in `secrets/values-secret.yaml` |
-| Random passphrase (32+ chars) for encrypting mod_auth_openidc session/state cookies | `prodsys.oidc.cryptoPassphrase` in `secrets/values-secret.yaml` |
+They end up in three Secrets created by the secrets chart:
 
-- Register/verify the client in the [CERN Application Portal](https://application-portal.web.cern.ch/):
-  - **Redirect URI**: `https://<hostName>/sso/login/redirect_uri`
-    (defaults from the chart's `main.hostName`; must match exactly)
-  - Provider: CERN (Keycloak, `https://auth.cern.ch/auth/realms/cern`)
-- Ends up as Secret `<release>-prodsys-oidc`, key `oidc_secrets.conf`,
-  mounted at `/etc/httpd/conf/oidc_secrets.conf` (same path as on the VM).
+- `panda-secrets-prodsys-envs` — the env files, mounted at `/data/config`
+  (`ATLAS_CONFIG_DIR`). `local.env` already points the cert paths at
+  `/run/prodsys/certs/{hostcert,hostkey}.pem` and `PRODSYS_LOG_ROOT=/data/logs/`.
+- `panda-secrets-prodsys-certs` — host certificate, mounted at
+  `/run/prodsys/certs/` (Apache HTTPS listener). Alternative: set
+  `prodsys.existingTlsSecret` (and `main.global.existingTlsSecret`) to an
+  externally managed `kubernetes.io/tls` secret and skip the files.
+- `panda-secrets-prodsys-oidc` — `oidc_secrets.conf`, mounted at
+  `/etc/httpd/conf/oidc_secrets.conf` (same path as on the VM). The OIDC
+  client (`atlas-prodtask`) must have
+  `https://<hostName>/sso/login/redirect_uri` registered as redirect URI in
+  the CERN Application Portal.
 
-## 3. Application configuration (env files)
+## RabbitMQ (optional, only if in-cluster broker is enabled)
 
-| what | where |
-|---|---|
-| Filled versions of `deploy/config/common.env`, `local.env`, `secrets.env` (DB credentials for the Oracle test schema INT8R, Django `PRODSYS_MY_SECRET_KEY`, mail/tokens if used) | `prodsys.config.commonEnv / localEnv / secretsEnv` in `secrets/values-secret.yaml` |
+The only remaining value that cannot come from a file: the broker password.
+Set `main.rabbitmq.auth.password` via an extra `-f` override (see
+`private-kit/values-atlas_testbed-secret.yaml`), or reference an existing
+secret with keys `username`, `password`, `erlang-cookie` via
+`main.rabbitmq.auth.existingSecret`.
 
-- Ends up as Secret `<release>-prodsys-envs` (keys `common.env`, `local.env`,
-  `secrets.env`), mounted at `/data/config` = `ATLAS_CONFIG_DIR`.
-- `local.env` must point the cert paths at the mounted files:
-  `PRODSYS_CERT_PEM_PATH=/run/prodsys/certs/hostcert.pem`,
-  `PRODSYS_CERT_KEY_PEM_PATH=/run/prodsys/certs/hostkey.pem`,
-  `PRODSYS_LOG_ROOT=/data/logs/`.
+## Rollout note
 
-## 4. In-cluster RabbitMQ (Celery broker, optional)
-
-Only needed if `main.rabbitmq.enabled=true`:
-
-| what | where |
-|---|---|
-| RabbitMQ password for the `prodsys` user | `main.rabbitmq.auth.password` via a `-f` override file, **or** an existing secret with keys `username`, `password`, `erlang-cookie` referenced by `main.rabbitmq.auth.existingSecret` |
-
-- An explicit password (or existing secret) is required — a Helm-generated
-  one can't be referenced consistently by the broker URL on first install.
-
-## 5. Rollout note
-
-Secret/ConfigMap-only changes do **not** restart the pods by themselves. After
-changing any of the above, bump `main.configVersion` (the
+Secret/ConfigMap-only changes do **not** restart the pods by themselves.
+After changing any of the files above, bump `main.configVersion` (the
 `panda-k8s.io/config-version` pod annotation) in the prodsys chart values —
 same mechanism as harvester/jedi/mcp.
 

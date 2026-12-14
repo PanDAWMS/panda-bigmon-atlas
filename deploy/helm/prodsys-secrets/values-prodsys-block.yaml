@@ -1,28 +1,9 @@
-# prodsys block for the panda-k8s secrets chart.
-#
-# This snippet is what gets committed to secrets/values.yaml (FIXME
-# placeholders). The real values live in secrets/values-secret.yaml, which is
-# deployed manually with:
-#   helm upgrade panda-secrets secrets/ -f secrets/values-secret.yaml
-# and is NOT tracked by ArgoCD.
+# prodsys block for the panda-k8s secrets chart (committed version keeps
+# placeholders). No secret values live here anymore: the env files, the OIDC
+# client secrets and the certificates are all ingested as files from
+# files/prodsys_{env,oidc,certs}/ in the live checkout (see the READMEs there).
 prodsys:
   enabled: true
   # Set to the name of an externally managed TLS secret (tls.crt/tls.key) to
-  # skip the file-based prodsys-certs Secret below.
+  # skip the file-based prodsys-certs Secret.
   existingTlsSecret: ""
-  # Content of the three env files mounted at /data/config (ATLAS_CONFIG_DIR).
-  # See panda-bigmon-atlas deploy/config/*.example for all variables.
-  config:
-    commonEnv: |-
-      PRODSYS_PANDA_DB_SCHEMA=ATLAS_PANDA_TB
-    localEnv: |-
-      PRODSYS_LOG_ROOT=/data/logs/
-      PRODSYS_CERT_PEM_PATH=/run/prodsys/certs/hostcert.pem
-      PRODSYS_CERT_KEY_PEM_PATH=/run/prodsys/certs/hostkey.pem
-    secretsEnv: |-
-      PRODSYS_MY_SECRET_KEY='FIXME'
-      # Oracle test DB (INT8R) credentials - FIXME
-  # CERN SSO OIDC client (Application Portal registration "atlas-prodtask")
-  oidc:
-    clientSecret: "FIXME"
-    cryptoPassphrase: "FIXME"

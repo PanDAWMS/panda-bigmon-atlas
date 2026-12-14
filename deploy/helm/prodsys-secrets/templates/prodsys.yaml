@@ -2,6 +2,8 @@
 
 # panda-bigmon-atlas (prodtask) deployment configuration, mounted at
 # /data/config (ATLAS_CONFIG_DIR) by the prodsys chart's main subchart.
+# The three env files are taken verbatim from files/prodsys_env/ (live
+# checkout only - the committed version only has a README placeholder).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -9,11 +11,11 @@ metadata:
 type: Opaque
 stringData:
   common.env: |-
-{{ .Values.prodsys.config.commonEnv | indent 4 }}
+{{ (.Files.Get "files/prodsys_env/common.env") | default "" | indent 4 }}
   local.env: |-
-{{ .Values.prodsys.config.localEnv | indent 4 }}
+{{ (.Files.Get "files/prodsys_env/local.env") | default "" | indent 4 }}
   secrets.env: |-
-{{ .Values.prodsys.config.secretsEnv | indent 4 }}
+{{ (.Files.Get "files/prodsys_env/secrets.env") | default "" | indent 4 }}
 
 ---
 # Host certificate files, mounted at /run/prodsys/certs by the prodsys chart.
@@ -34,7 +36,8 @@ data:
 
 ---
 # mod_auth_openidc client secrets, mounted at /etc/httpd/conf/oidc_secrets.conf
-# and included by the httpd OIDC fragment of the prodsys chart.
+# and included by the httpd OIDC fragment of the prodsys chart. Taken verbatim
+# from files/prodsys_oidc/oidc_secrets.conf (same file as on the VM).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -42,7 +45,6 @@ metadata:
 type: Opaque
 stringData:
   oidc_secrets.conf: |-
-    OIDCClientSecret {{ .Values.prodsys.oidc.clientSecret }}
-    OIDCCryptoPassphrase {{ .Values.prodsys.oidc.cryptoPassphrase }}
+{{ (.Files.Get "files/prodsys_oidc/oidc_secrets.conf") | default "" | indent 4 }}
 
 {{- end }}
