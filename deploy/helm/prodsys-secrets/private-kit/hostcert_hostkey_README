@@ -1,0 +1,6 @@
+Put the real certificate files here, named exactly:
+  hostcert.pem  - CERN CA host certificate for the testbed hostname (PEM)
+  hostkey.pem   - matching private key, PEM, NO passphrase
+
+They end up in Secret panda-secrets-prodsys-certs and are mounted at
+/run/prodsys/certs/ in the pod (Apache HTTPS listener).

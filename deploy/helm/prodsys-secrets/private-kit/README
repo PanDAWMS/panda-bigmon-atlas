@@ -1,0 +1,13 @@
+# Files to keep in the PRIVATE dir (never commit these with real values)
+#
+# prodsys deployment secrets for the panda-k8s testbed.
+# Deploy flow (on the testbed, after copying into a panda-k8s checkout):
+#   1. cp hostcert.pem hostkey.pem  <panda-k8s-checkout>/secrets/files/prodsys_certs/
+#   2. cp values-secret.yaml        <panda-k8s-checkout>/secrets/values-secret.yaml
+#      (or append the prodsys block to the existing values-secret.yaml)
+#   3. helm upgrade panda-secrets secrets/ -f secrets/values-secret.yaml
+#   4. helm install prodtask-tb helm/prodsys \
+#        -f helm/prodsys/values/values-atlas_testbed.yaml \
+#        -f helm/prodsys/values/values-atlas_testbed-secret.yaml
+#
+# This file itself is not deployed; the other three are the real ones.
