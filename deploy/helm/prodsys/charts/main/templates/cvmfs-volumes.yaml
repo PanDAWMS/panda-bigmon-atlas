@@ -1,0 +1,44 @@
+{{- if .Values.cvmfs.enabled }}
+{{- if not .Values.cvmfs.repositories }}
+{{- fail "Set main.cvmfs.repositories when CVMFS is enabled" }}
+{{- end }}
+{{- range .Values.cvmfs.repositories }}
+{{- $claim := printf "%s-cvmfs-%s" (include "main.fullname" $) (required "CVMFS name required" .name) }}
+{{- /* PV names and CSI handles are cluster-wide. */}}
+{{- $volume := printf "%s-%s" $.Release.Namespace $claim }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $volume }}
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: cvmfs
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: {{ $.Release.Namespace }}
+    name: {{ $claim }}
+  csi:
+    driver: cvmfs.csi.cern.ch
+    volumeHandle: {{ $volume }}
+    readOnly: true
+    volumeAttributes:
+      repository: {{ required "CVMFS repository required" .repository | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claim }}
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: cvmfs
+  volumeName: {{ $volume }}
+  resources:
+    requests:
+      storage: 1Gi
+{{- end }}
+{{- end }}

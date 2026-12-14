@@ -36,7 +36,11 @@ config:
 certs:
   existingSecret: panda-secrets-prodsys-certs
 clientsSecret: panda-secrets-prodsys-clients
-atlasCvmfsClaim: ""
+
+# One read-only PV and claim per CERN CVMFS repository.
+cvmfs:
+  enabled: false
+  repositories: []
 
 # Oracle TNS configuration (tnsnames.ora, e.g. the INT8R alias) from the
 # secrets chart (panda-secrets-prodsys-oracle), mounted at /run/prodsys/oracle.

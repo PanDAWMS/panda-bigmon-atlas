@@ -94,10 +94,12 @@ on the SSO login path.
   mountPath: /run/prodsys/oracle
   readOnly: true
 {{- end }}
-{{- if .Values.atlasCvmfsClaim }}
-- name: atlas-cvmfs
-  mountPath: /cvmfs/atlas.cern.ch
+{{- if .Values.cvmfs.enabled }}
+{{- range .Values.cvmfs.repositories }}
+- name: cvmfs-{{ .name }}
+  mountPath: /cvmfs/{{ .repository }}
   readOnly: true
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -124,11 +126,13 @@ on the SSO login path.
   secret:
     secretName: {{ .Values.oracle.existingSecret }}
 {{- end }}
-{{- if .Values.atlasCvmfsClaim }}
-- name: atlas-cvmfs
+{{- if .Values.cvmfs.enabled }}
+{{- range .Values.cvmfs.repositories }}
+- name: cvmfs-{{ .name }}
   persistentVolumeClaim:
-    claimName: {{ .Values.atlasCvmfsClaim }}
+    claimName: {{ include "main.fullname" $ }}-cvmfs-{{ .name }}
     readOnly: true
+{{- end }}
 {{- end }}
 {{- end }}
 

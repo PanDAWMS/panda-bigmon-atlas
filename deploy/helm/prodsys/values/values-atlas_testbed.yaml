@@ -43,8 +43,16 @@ main:
 
   configVersion: "1"
   clientsSecret: panda-secrets-prodsys-clients
-  # Supply an existing atlas.cern.ch PVC before using analysis scripts.
-  atlasCvmfsClaim: ""
+
+  cvmfs:
+    enabled: true
+    repositories:
+      - name: atlas
+        repository: atlas.cern.ch
+      - name: unpacked
+        repository: unpacked.cern.ch
+      - name: atlas-condb
+        repository: atlas-condb.cern.ch
 
   # Register https://prodtask-tb.cern.ch/sso/login/redirect_uri at CERN.
   oidc:

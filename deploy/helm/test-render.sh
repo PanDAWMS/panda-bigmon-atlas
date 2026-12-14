@@ -23,6 +23,23 @@ test "$(grep -c 'config-version: "42"' "$tmp/all")" = 3
 grep -q 'type: Recreate' "$tmp/all"
 grep -q 'queues=.*deftcore' "$tmp/all"
 
+# The web pod, worker and scheduler share one read-only claim per repository.
+test "$(grep -c '^kind: PersistentVolume$' "$tmp/all")" = 3
+test "$(grep -c '^kind: PersistentVolumeClaim$' "$tmp/all")" = 3
+test "$(grep -c 'driver: cvmfs.csi.cern.ch' "$tmp/all")" = 3
+for name in atlas unpacked atlas-condb; do
+    claim="panda-prodsys-main-cvmfs-$name"
+    grep -Fq "volumeName: default-$claim" "$tmp/all"
+    grep -Fq "volumeHandle: default-$claim" "$tmp/all"
+    test "$(grep -c "claimName: $claim$" "$tmp/all")" = 3
+    test "$(grep -Fc "mountPath: /cvmfs/$name.cern.ch" "$tmp/web")" = 1
+    test "$(grep -F -A1 "mountPath: /cvmfs/$name.cern.ch" "$tmp/all" | grep -c 'readOnly: true')" = 3
+done
+render --set main.cvmfs.enabled=false,main.celery.enabled=true,main.celery.beat=true > "$tmp/disabled"
+if grep -q 'cvmfs' "$tmp/disabled"; then
+    exit 1
+fi
+
 mkdir -p "$tmp/secrets/templates"
 cp "$source_chart/Chart.yaml" "$tmp/secrets/"
 cp "$source_chart/templates/_helpers.tpl" prodsys-secrets/templates/prodsys.yaml "$tmp/secrets/templates/"

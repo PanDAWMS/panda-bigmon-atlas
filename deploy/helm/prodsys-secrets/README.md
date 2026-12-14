@@ -46,8 +46,10 @@ outside Argo CD.
 Merge the manual workflow into main-py3 before dispatching it. Run the Docker
 workflow on the desired revision and replace the example main.image.tag with
 the short SHA printed by the successful build. Verify GHCR pull access and
-the panda-shared-logs claim. Set main.atlasCvmfsClaim to a read-only PVC for
-atlas.cern.ch before using the bundled analysis scripts.
+the panda-shared-logs claim. The testbed enables main.cvmfs and creates a read-only
+volume and claim per repository through the CERN CVMFS CSI driver. Verify that
+all three claims are Bound and that atlas.cern.ch, unpacked.cern.ch and
+atlas-condb.cern.ch are readable under /cvmfs. No extra secrets are needed.
 
 Sync panda-prodsys manually in Argo CD. Check readiness, static assets, CERN
 login and Oracle access. Revert the image tag and sync again for rollback.
