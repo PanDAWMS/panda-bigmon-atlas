@@ -83,6 +83,13 @@ config:
 certs:
   existingSecret: ""
 
+# Oracle TNS configuration (tnsnames.ora, e.g. the INT8R alias) from the
+# secrets chart (panda-secrets-prodsys-oracle), mounted at /run/prodsys/oracle.
+# When set, PRODSYS_ORACLE_CONFIG_DIR=/run/prodsys/oracle is injected - the
+# image no longer contains the CERN-internal tnsnames.ora package.
+oracle:
+  existingSecret: ""
+
 # CERN SSO via mod_auth_openidc (installed in the image). When enabled, the
 # sandbox configmap gains 01-oidc.conf.template (rendered at container start
 # and included inside the SSL vhost), mirroring the puppet vhost previously

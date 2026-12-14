@@ -9,7 +9,8 @@
 #   cp deploy/config/common.env     <panda-k8s>/secrets/files/prodsys_env/
 #   cp deploy/config/local.env      <panda-k8s>/secrets/files/prodsys_env/
 #   cp deploy/config/secrets.env    <panda-k8s>/secrets/files/prodsys_env/
-#   cp oidc_secrets.conf            <panda-k8s>/secrets/files/prodsys_oidc/
+#   cp /etc/tnsnames.ora            <panda-k8s>/secrets/files/prodsys_oracle/  (from the VM)
+#   cp oidc_secrets.conf            <panda-k8s>/secrets/files/prodsys_oidc/   (from the VM)
 #   cp hostcert.pem hostkey.pem     <panda-k8s>/secrets/files/prodsys_certs/
 #
 # Then deploy:

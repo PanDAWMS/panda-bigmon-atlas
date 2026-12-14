@@ -20,19 +20,19 @@ gpgkey=http://linuxsoft.cern.ch/epel/RPM-GPG-KEY-EPEL-9\n\
 exclude=collectd*,libcollectd*,mcollective,perl-Authen-Krb5,perl-Collectd,puppet,python*collectd_systemd*,koji*,python*koji*\n\
 priority=20\' >> /etc/yum.repos.d/epel.repo
 
-RUN echo -e '[dbclients9el-stable]\n\
-name=IT-DB database client tools\n\
-baseurl=http://linuxsoft.cern.ch/internal/repos/dbclients9el-stable/x86_64/os\n\
-enabled=1\n\
-gpgcheck=0\n\
-priority=10\' >> /etc/yum.repos.d/epel.repo
+# NOTE: tnsnames.ora is NOT baked into the image (the CERN-internal
+# dbclients9el-stable yum repo is unreachable from GitHub Actions runners).
+# It is provided at runtime via PRODSYS_ORACLE_CONFIG_DIR pointing at a
+# mounted tnsnames.ora - see deploy/config/openshift-local.env.example and
+# the prodsys secrets chart (files/prodsys_oracle/).
 
 RUN wget https://download.oracle.com/otn_software/linux/instantclient/oracle-instantclient-basic-linuxx64.rpm -P /tmp/ && \
     yum install /tmp/oracle-instantclient-basic-linuxx64.rpm -y && \
     wget https://download.oracle.com/otn_software/linux/instantclient/oracle-instantclient-sqlplus-linuxx64.rpm -P /tmp/ && \
     yum install /tmp/oracle-instantclient-sqlplus-linuxx64.rpm -y
 
-RUN yum install -y oracle-instantclient-tnsnames.ora
+# tnsnames.ora is provided at runtime via PRODSYS_ORACLE_CONFIG_DIR (see
+# the NOTE above), not baked into the image.
 
 RUN yum clean all && rm -rf /var/cache/yum
 

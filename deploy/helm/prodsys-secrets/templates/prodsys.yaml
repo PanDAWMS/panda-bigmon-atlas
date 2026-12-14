@@ -1,5 +1,21 @@
 {{- if .Values.prodsys.enabled }}
 
+{{- if (.Files.Get "files/prodsys_oracle/tnsnames.ora") }}
+---
+# Oracle TNS configuration, mounted at /run/prodsys/oracle by the prodsys
+# chart and activated via PRODSYS_ORACLE_CONFIG_DIR (the image does not
+# contain the CERN-internal tnsnames.ora package).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "secrets.fullname" . }}-prodsys-oracle
+type: Opaque
+stringData:
+  tnsnames.ora: |-
+{{ (.Files.Get "files/prodsys_oracle/tnsnames.ora") | indent 4 }}
+{{- end }}
+
+---
 # panda-bigmon-atlas (prodtask) deployment configuration, mounted at
 # /data/config (ATLAS_CONFIG_DIR) by the prodsys chart's main subchart.
 # The three env files are taken verbatim from files/prodsys_env/ (live

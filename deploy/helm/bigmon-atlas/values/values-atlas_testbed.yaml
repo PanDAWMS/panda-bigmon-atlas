@@ -46,6 +46,11 @@ main:
   certs:
     existingSecret: panda-secrets-prodsys-certs
 
+  # Oracle TNS aliases (INT8R etc.), from <secrets.fullname>-prodsys-oracle
+  # (files/prodsys_oracle/tnsnames.ora, mounted at /run/prodsys/oracle).
+  oracle:
+    existingSecret: panda-secrets-prodsys-oracle
+
   # CERN SSO. The redirect URI defaults to
   # https://prodtask-tb.cern.ch/sso/login/redirect_uri and must be registered
   # in the CERN Application Portal for the OIDC client. clientSecret and

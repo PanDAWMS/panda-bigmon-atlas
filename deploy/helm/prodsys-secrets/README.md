@@ -27,9 +27,10 @@ Copy into the panda-k8s repository when opening the PR:
 | file | source | target in panda-k8s checkout |
 |---|---|---|
 | `common.env` | `deploy/config/common.env` | `secrets/files/prodsys_env/common.env` |
-| `local.env` | `deploy/config/local.env` | `secrets/files/prodsys_env/local.env` |
+| `local.env` | `deploy/config/local.env` (or the OpenShift variant) | `secrets/files/prodsys_env/local.env` |
 | `secrets.env` | `deploy/config/secrets.env` | `secrets/files/prodsys_env/secrets.env` |
 | `oidc_secrets.conf` | VM: `/etc/httpd/conf/oidc_secrets.conf` | `secrets/files/prodsys_oidc/oidc_secrets.conf` |
+| `tnsnames.ora` | VM: `/etc/tnsnames.ora` | `secrets/files/prodsys_oracle/tnsnames.ora` |
 | `hostcert.pem` | CERN CA host cert for the testbed hostname | `secrets/files/prodsys_certs/hostcert.pem` |
 | `hostkey.pem` | matching key, PEM, no passphrase | `secrets/files/prodsys_certs/hostkey.pem` |
 
@@ -47,6 +48,10 @@ They end up in three Secrets created by the secrets chart:
   client (`atlas-prodtask`) must have
   `https://<hostName>/sso/login/redirect_uri` registered as redirect URI in
   the CERN Application Portal.
+- `panda-secrets-prodsys-oracle` — `tnsnames.ora`, mounted at
+  `/run/prodsys/oracle` and activated via `PRODSYS_ORACLE_CONFIG_DIR`
+  (the image no longer contains the CERN-internal tnsnames.ora package, so
+  TNS aliases like INT8R must come from here).
 
 ## RabbitMQ (optional, only if in-cluster broker is enabled)
 

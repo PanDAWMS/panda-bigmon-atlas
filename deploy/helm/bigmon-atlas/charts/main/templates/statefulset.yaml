@@ -170,6 +170,12 @@ spec:
               value: /run/prodsys/certs/hostcert.pem
             - name: ATLAS_CERT_KEY_PEM_PATH
               value: /run/prodsys/certs/hostkey.pem
+            {{- if .Values.oracle.existingSecret }}
+            # Oracle TNS aliases (tnsnames.ora) come from the mounted secret;
+            # the image does not contain the CERN tnsnames.ora package.
+            - name: PRODSYS_ORACLE_CONFIG_DIR
+              value: /run/prodsys/oracle
+            {{- end }}
             {{- if .Values.rabbitmq.enabled }}
             # Overrides PRODSYS_MY_CELERY from secrets.env (process
             # environment wins over ATLAS_CONFIG_DIR env files).
@@ -214,6 +220,11 @@ spec:
                 subPath: oidc_secrets.conf
                 readOnly: true
               {{- end }}
+              {{- if .Values.oracle.existingSecret }}
+              - name: {{ include "main.fullname" . }}-oracle
+                mountPath: /run/prodsys/oracle
+                readOnly: true
+              {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -251,6 +262,11 @@ spec:
         - name: {{ include "main.fullname" . }}-oidc
           secret:
               secretName: {{ .Values.oidc.existingSecret | default (printf "%s-oidc" (include "main.fullname" .)) }}
+        {{- end }}
+        {{- if .Values.oracle.existingSecret }}
+        - name: {{ include "main.fullname" . }}-oracle
+          secret:
+              secretName: {{ .Values.oracle.existingSecret }}
         {{- end }}
   {{- if .Values.persistentvolume.create }}
         - name: {{ include "main.fullname" . }}-logs
