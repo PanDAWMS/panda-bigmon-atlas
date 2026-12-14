@@ -1,13 +1,7 @@
-name: Docker
+name: Build and publish Docker image
 
-# Build the panda-bigmon-atlas image and push it to ghcr.io, following the
-# panda-bigmon-core pattern (ArgoCD only deploys charts; images are prebuilt).
-
+# Manual during the VM migration. Promote the printed SHA in panda-k8s.
 on:
-  push:
-    branches:
-      - master
-      - main
   workflow_dispatch:
 
 env:
@@ -41,15 +35,17 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=branch
             type=sha,prefix=,format=short
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Show image for manual promotion
+        run: echo 'Image for main.image.tag – ${{ steps.meta.outputs.version }}' >> "$GITHUB_STEP_SUMMARY"

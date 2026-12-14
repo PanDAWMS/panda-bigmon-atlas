@@ -65,3 +65,9 @@ docs/_build/
 # Deployment credentials and machine-specific configuration
 .env
 *.env
+
+# Live deployment material. Only placeholder READMEs belong in the chart.
+deploy/helm/prodsys-secrets/files/prodsys_*/*
+!deploy/helm/prodsys-secrets/files/prodsys_*/README
+deploy/helm/**/values*secret.yaml
+deploy/helm/prodsys-secrets/private-kit/

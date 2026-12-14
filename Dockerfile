@@ -1,6 +1,6 @@
 FROM gitlab-registry.cern.ch/linuxsupport/alma9-base:latest
 
-MAINTAINER mborodin
+LABEL org.opencontainers.image.authors="mborodin"
 
 RUN yum update -y && yum install -y epel-release
 
@@ -10,15 +10,6 @@ RUN yum update -y && yum install -y epel-release
 # module layout expected by atlas/config-templates.
 RUN yum install -y httpd httpd-devel mod_ssl mod_auth_openidc gcc gridsite git psmisc less wget logrotate procps which \
     krb5-devel
-
-RUN echo -e '[epel]\n\
-name=Extra Packages for Enterprise Linux 9 [HEAD]\n\
-baseurl=http://linuxsoft.cern.ch/epel/9/Everything/x86_64\n\
-enabled=1\n\
-gpgcheck=0\n\
-gpgkey=http://linuxsoft.cern.ch/epel/RPM-GPG-KEY-EPEL-9\n\
-exclude=collectd*,libcollectd*,mcollective,perl-Authen-Krb5,perl-Collectd,puppet,python*collectd_systemd*,koji*,python*koji*\n\
-priority=20\' >> /etc/yum.repos.d/epel.repo
 
 # NOTE: tnsnames.ora is NOT baked into the image (the CERN-internal
 # dbclients9el-stable yum repo is unreachable from GitHub Actions runners).
@@ -72,8 +63,19 @@ RUN cd ${WSGI_PATH}/deft && UV_PROJECT_ENVIRONMENT=${VIRTUALENV_PATH} uv sync --
 
 # mod_wsgi module for the path expected in atlas/config-templates/etc/httpd/conf.d/atlas_wsgi.conf
 RUN MOD_WSGI_SO=$(find ${VIRTUALENV_PATH}/lib -path '*/mod_wsgi/server/mod_wsgi*.so' | head -n 1) && \
+    test -f "$MOD_WSGI_SO" && \
     mkdir -p /opt/uv/mod_wsgi/current && \
     ln -fs ${MOD_WSGI_SO} /opt/uv/mod_wsgi/current/mod_wsgi.so
+
+# OpenShift assigns an arbitrary UID. Keep /etc and the application read-only.
+# The chart mounts emptyDir volumes over runtime and generated content.
+RUN rm -f /etc/httpd/conf.d/ssl.conf && \
+    sed -i -e '/^Listen 80$/d' -e '/^[[:space:]]*CustomLog /d' /etc/httpd/conf/httpd.conf && \
+    echo 'Include /data/deft/config/00-httpd.conf' > /etc/httpd/conf.d/prodtask-atlas.conf && \
+    mkdir -p /run/httpd /data/deft/config /data/deft/atlas/static_media /data/deft/atlas/static_media2 && \
+    chgrp 0 /run/httpd /data/deft/config /data/deft/atlas/static_media* /data/logs /data/logs/json && \
+    chmod g=u /run/httpd /data/deft/config /data/deft/atlas/static_media* /data/logs /data/logs/json && \
+    chmod 0755 /data/deft/atlas/analysis_tasks/scripts/*.sh
 
 # Legacy fallback: used only when ATLAS_CONFIG_DIR is empty at runtime.
 RUN ln -fs ${WSGI_PATH}/config/local.py ${WSGI_PATH}/deft/atlas/settings/local.py
