@@ -1,0 +1,7 @@
+global:
+  secret: panda-secrets
+  # Optional kubernetes.io/tls Secret instead of the PEM host certificate.
+  existingTlsSecret: ""
+
+main:
+  enabled: true

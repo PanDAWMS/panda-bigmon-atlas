@@ -1,0 +1,28 @@
+{{- if .Values.prodsys.enabled }}
+{{- $groups := dict
+    "envs" (list "prodsys_env" "common.env" "local.env" "secrets.env")
+    "oracle" (list "prodsys_oracle" "tnsnames.ora")
+    "oidc" (list "prodsys_oidc" "oidc_secrets.conf")
+    "clients" (list "prodsys_clients" "client.pem" "client-key.pem" "proxy.pem" "analysis-proxy.pem" "ca.pem")
+}}
+{{- if not .Values.prodsys.existingTlsSecret }}
+{{- $_ := set $groups "certs" (list "prodsys_certs" "hostcert.pem" "hostkey.pem") }}
+{{- end }}
+{{- range $suffix, $files := $groups }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "secrets.fullname" $ }}-prodsys-{{ $suffix }}
+type: Opaque
+data:
+  {{- range $file := rest $files }}
+  {{- $path := printf "files/%s/%s" (first $files) $file }}
+  {{- $content := $.Files.Get $path }}
+  {{- if not (trim $content) }}
+  {{- fail (printf "Missing or empty ProdSys file %s" $path) }}
+  {{- end }}
+  {{ $file }}: {{ $content | b64enc | quote }}
+  {{- end }}
+{{- end }}
+{{- end }}

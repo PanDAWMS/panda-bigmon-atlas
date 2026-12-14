@@ -1,0 +1,27 @@
+# CERN SSO fragment for mod_auth_openidc, included inside the SSL vhost by
+# 00-httpd.conf (see the Include there). Rendered at container start
+# by process_template.py. Mirrors the puppet vhost fragment previously used on
+# the VM (10-prodtask-dev.cern.ch.conf), with variables filled from the pod env.
+
+<Location "${ATLAS_OIDC_LOGIN_PATH}">
+    Require valid-user
+    AuthType openid-connect
+</Location>
+
+Include /run/prodsys/oidc/oidc_secrets.conf
+
+OIDCPassUserInfoAs json
+# Required for the Django backend (atlas/auth/oidcsso/backends.py), which
+# reads OIDC_userinfo_json / OIDC_CLAIM_* from the WSGI environ.
+OIDCPassClaimsAs environment
+Header set Cache-Control no-cache="Set-Cookie"
+Header set X-Content-Type-Options nosniff
+
+OIDCProviderMetadataURL ${ATLAS_OIDC_PROVIDER_METADATA_URL}
+OIDCClientID ${ATLAS_OIDC_CLIENT_ID}
+OIDCRedirectURI ${ATLAS_OIDC_REDIRECT_URI}
+OIDCProviderTokenEndpointAuth client_secret_basic
+OIDCRemoteUserClaim ${ATLAS_OIDC_REMOTE_USER_CLAIM}
+OIDCRefreshAccessTokenBeforeExpiry 30
+OIDCStateMaxNumberOfCookies 7 true
+OIDCSessionInactivityTimeout 7200

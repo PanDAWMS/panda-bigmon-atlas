@@ -1,0 +1,267 @@
+# pv
+{{- if .Values.persistentvolume.create }}
+kind: PersistentVolume
+apiVersion: v1
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+      {{- include "main.labels" . | nindent 4 }}
+spec:
+  storageClassName: {{ .Values.persistentvolume.class }}
+  capacity:
+    storage: {{ .Values.persistentvolume.size }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Delete
+  hostPath:
+    path: {{ .Values.persistentvolume.path }}
+---
+# pv claim
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+spec:
+  storageClassName: {{ .Values.persistentvolume.class }}
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: {{ .Values.persistentvolume.size }}
+  {{- if .Values.persistentvolume.selector }}
+  selector:
+    matchLabels:
+      {{- include "main.selectorLabels" . | nindent 6 }}
+  {{- end }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "main.fullname" . }}
+  labels:
+    {{- include "main.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  serviceName: {{ include "main.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "main.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Bump this (and commit) after changing a value that only takes effect
+        # via env files sourced from the -envs Secret, via files copied out of
+        # the sandbox ConfigMap at container start, or via the oidc_secrets
+        # mount - Kubernetes won't restart an already-running pod when the
+        # referenced Secret/ConfigMap content changes underneath it.
+        panda-k8s.io/config-version: {{ .Values.configVersion | default "1" | quote }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "main.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      enableServiceLinks: false
+      serviceAccountName: {{ include "main.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.persistentvolume.perPodSubPath }}
+      initContainers:
+        - name: create-log-directory
+          image: "{{ include "main.image" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - mkdir -p -m 0770 "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}"
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          volumeMounts:
+            - name: {{ include "main.fullname" . }}-logs
+              mountPath: /mnt/shared-logs
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ include "main.image" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              {{- if .Values.autoStart }}
+              python /data/deft/configmap/process_template.py /data/deft/config
+              httpd -t
+              cd /data/deft/atlas
+              {{- if .Values.static.collectstatic }}
+              python manage.py collectstatic --noinput
+              {{- else }}
+              python manage.py check
+              {{- end }}
+              exec httpd -D FOREGROUND
+              {{- else }}
+              exec sleep infinity
+              {{- end }}
+          ports:
+            - name: https
+              containerPort: 8443
+          {{- if .Values.autoStart }}
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              port: https
+              path: /robots.txt
+              httpHeaders:
+                - name: Host
+                  value: {{ required "Set main.hostName" .Values.hostName | quote }}
+            timeoutSeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: https
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          envFrom:
+            {{- range .Values.envFromSecrets }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ATLAS_HOST
+              value: {{ .Values.hostName | quote }}
+            - name: ATLAS_HTTPS_PORT
+              value: "8443"
+            - name: ATLAS_APACHE_TIMEOUT
+              value: {{ .Values.apache.timeout | quote }}
+            - name: ATLAS_APP_DIR
+              value: /data/deft/atlas
+            - name: ATLAS_STATIC_ROOT
+              value: /data/deft/atlas/static_media
+            - name: ATLAS_WSGI_PROCESSES
+              value: "1"
+            - name: ATLAS_WSGI_THREADS
+              value: "5"
+            - name: ATLAS_CERT_PEM_PATH
+              value: /run/prodsys/certs/hostcert.pem
+            - name: ATLAS_CERT_KEY_PEM_PATH
+              value: /run/prodsys/certs/hostkey.pem
+            {{- if .Values.oidc.enabled }}
+            # mod_auth_openidc sandbox fragment variables (01-oidc.conf.template)
+            - name: ATLAS_OIDC_LOGIN_PATH
+              value: {{ .Values.oidc.loginPath | quote }}
+            - name: ATLAS_OIDC_PROVIDER_METADATA_URL
+              value: {{ .Values.oidc.providerMetadataURL | quote }}
+            - name: ATLAS_OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientID | quote }}
+            - name: ATLAS_OIDC_REMOTE_USER_CLAIM
+              value: {{ .Values.oidc.remoteUserClaim | quote }}
+            # The redirect URI must be registered in the CERN Application
+            # Portal for the OIDC client; defaults to https://<hostName>/...
+            - name: ATLAS_OIDC_REDIRECT_URI
+              value: {{ include "main.oidcRedirectURI" . | quote }}
+            {{- end }}
+            {{- include "main.runtimeEnv" . | nindent 12 }}
+          volumeMounts:
+              - name: {{ include "main.fullname" . }}-logs
+                mountPath: /data/logs
+                {{- if .Values.persistentvolume.perPodSubPath }}
+                subPathExpr: "{{ if .Values.persistentvolume.subPath }}{{ .Values.persistentvolume.subPath }}/{{ end }}$(POD_NAME)"
+                {{- else if .Values.persistentvolume.subPath }}
+                subPath: {{ .Values.persistentvolume.subPath }}
+                {{- end }}
+              - name: {{ include "main.fullname" . }}-sandbox
+                mountPath: /data/deft/configmap
+              {{- include "main.runtimeMounts" . | nindent 14 }}
+              - name: config
+                mountPath: /data/deft/config
+              - name: httpd
+                mountPath: /run/httpd
+              - name: static
+                mountPath: /data/deft/atlas/static_media
+              - name: media
+                mountPath: /data/deft/atlas/static_media2
+              - name: certs
+                mountPath: /run/prodsys/certs
+                readOnly: true
+              {{- if .Values.oidc.enabled }}
+              - name: oidc
+                mountPath: /run/prodsys/oidc
+                readOnly: true
+              {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: {{ include "main.fullname" . }}-sandbox
+          configMap:
+              name: {{ include "main.fullname" . }}-sandbox
+        {{- include "main.runtimeVolumes" . | nindent 8 }}
+        {{- range list "config" "httpd" "static" "media" }}
+        - name: {{ . }}
+          emptyDir: {}
+        {{- end }}
+        - name: certs
+          secret:
+            {{- if .Values.global.existingTlsSecret }}
+            secretName: {{ .Values.global.existingTlsSecret }}
+            items:
+              - key: tls.crt
+                path: hostcert.pem
+              - key: tls.key
+                path: hostkey.pem
+            {{- else }}
+            secretName: {{ required "Set main.certs.existingSecret" .Values.certs.existingSecret }}
+            {{- end }}
+        {{- if .Values.oidc.enabled }}
+        - name: oidc
+          secret:
+            secretName: {{ required "Set main.oidc.existingSecret" .Values.oidc.existingSecret }}
+        {{- end }}
+  {{- if .Values.persistentvolume.create }}
+        - name: {{ include "main.fullname" . }}-logs
+          persistentVolumeClaim:
+            claimName: {{ include "main.fullname" . }}
+  {{- else if .Values.persistentvolume.sharedPvcName }}
+        - name: {{ include "main.fullname" . }}-logs
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistentvolume.sharedPvcName }}
+  {{- else }}
+  volumeClaimTemplates:
+    - metadata:
+        name: {{ include "main.fullname" . }}-logs
+      spec:
+        storageClassName: {{ .Values.persistentvolume.class }}
+        accessModes:
+          - "ReadWriteOnce"
+        resources:
+          requests:
+            storage: {{ .Values.persistentvolume.size }}
+  {{- end }}

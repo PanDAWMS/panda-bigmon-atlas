@@ -1,0 +1,156 @@
+# Default values for the main subchart.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/pandawms/panda-bigmon-atlas
+  pullPolicy: IfNotPresent
+  tag: ""  # Set to a published commit SHA in cluster values.
+
+# start the service when the pod starts (false leaves the container idle for debugging)
+autoStart: true
+
+# bump to force a rollout after changing a Secret/ConfigMap-sourced value -
+# see the comment on the pod template's panda-k8s.io/config-version annotation
+configVersion: "1"
+
+# Keep this aligned with the ingress read timeout. mod_wsgi uses the Apache
+# timeout as its socket-timeout fallback while waiting for a daemon response.
+apache:
+  timeout: 60
+
+# Run `manage.py collectstatic` on container start.
+static:
+  collectstatic: true
+
+# Migrate each role independently. Keep the VM scheduler off when enabling beat.
+celery:
+  enabled: false
+  concurrency: 2
+  queues: "celery,default,deftcore"
+  beat: false
+  logLevel: info
+
+config:
+  existingSecret: panda-secrets-prodsys-envs
+certs:
+  existingSecret: panda-secrets-prodsys-certs
+clientsSecret: panda-secrets-prodsys-clients
+
+# One read-only PV and claim per CERN CVMFS repository.
+cvmfs:
+  enabled: false
+  repositories: []
+
+# Oracle TNS configuration (tnsnames.ora, e.g. the INT8R alias) from the
+# secrets chart (panda-secrets-prodsys-oracle), mounted at /run/prodsys/oracle.
+# When set, PRODSYS_ORACLE_CONFIG_DIR=/run/prodsys/oracle is injected - the
+# image no longer contains the CERN-internal tnsnames.ora package.
+oracle:
+  existingSecret: ""
+
+# CERN SSO via mod_auth_openidc (installed in the image). When enabled, the
+# sandbox configmap gains 01-oidc.conf.template (rendered at container start
+# and included inside the SSL vhost), mirroring the puppet vhost previously
+# used on the VM. The redirect URI must be registered in the CERN Application
+# Portal for the OIDC client.
+oidc:
+  enabled: false
+  # Location guarded by mod_auth_openidc (Django OIDC_LOGIN_URL)
+  loginPath: /sso/login/
+  # Defaults to https://<hostName>/sso/login/redirect_uri when empty
+  redirectURI: ""
+  providerMetadataURL: https://auth.cern.ch/auth/realms/cern/.well-known/openid-configuration
+  clientID: atlas-prodtask
+  remoteUserClaim: sub
+  existingSecret: panda-secrets-prodsys-oidc
+
+# Extra container environment variables (rendered with toYaml).
+env: []
+
+# Extra envFrom secretRefs (e.g. for PRODSYS_* overrides, bigpanda token...).
+envFromSecrets: []
+
+# hostname for external access (used for Route and Apache ServerName)
+hostName: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext: {}
+
+securityContext: {}
+
+persistentvolume:
+  create: false
+  # storageClassName for the created PV/PVC or volumeClaimTemplates
+  class: ""
+  path: "/mnt/bigmon-atlas-logs"
+  size: 5Gi
+  selector: true
+  sharedPvcName: ""
+  subPath: ""
+  # Use a directory named after the pod below subPath. Required when multiple
+  # replicas share the same PVC and write rotating log files.
+  perPodSubPath: false
+
+service:
+  type: ClusterIP
+  httpsPort: 443
+
+ingress:
+  enabled: false
+  className: ""
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    spec.ingressClassName: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/secure-backends: "true"
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "360"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "360"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/client-body-buffer-size: "10m"
+
+  hosts:
+    - domain: cern.ch
+      hostOverride: ""
+      paths:
+        - path: /
+          pathType: Prefix
+
+  tls:
+    - secretName: ""
+      hosts:
+        - domain: cern.ch
+          hostOverride: ""
+
+route:
+  enabled: false
+  ### configuration for OKD
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: None
+
+resources: {}
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

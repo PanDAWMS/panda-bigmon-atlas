@@ -1,0 +1,5 @@
+# put the Oracle TNS configuration here, copied from the VM
+# (/etc/tnsnames.ora), never into git:
+#   tnsnames.ora - CERN DB aliases (e.g. INT8R)
+# It ends up in Secret panda-secrets-prodsys-oracle and is mounted at
+# /run/prodsys/oracle in the pod (PRODSYS_ORACLE_CONFIG_DIR).

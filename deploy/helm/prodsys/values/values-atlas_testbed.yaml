@@ -1,0 +1,66 @@
+# Copy to helm/prodsys/values in panda-k8s. Sync only after publishing the
+# chosen SHA and installing the separate panda-secrets release.
+
+main:
+  image:
+    tag: "7450a8e"  # Promote only after the manual GHCR build succeeds.
+
+  hostName: prodtask-tb.cern.ch
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+  persistentvolume:
+    create: false
+    sharedPvcName: panda-shared-logs
+    subPath: bigmon-atlas-logs
+    size: 20Gi
+
+  # The VM owns background processing during migration.
+  celery:
+    enabled: false
+    beat: false
+
+  # Deployment configuration, from <secrets.fullname>-prodsys-envs
+  # (keys: common.env, local.env, secrets.env - see deploy/config/*.example).
+  config:
+    existingSecret: panda-secrets-prodsys-envs
+
+  # Host certificate, from <secrets.fullname>-prodsys-certs
+  # (files/prodsys_certs/hostcert.pem + hostkey.pem).
+  certs:
+    existingSecret: panda-secrets-prodsys-certs
+
+  # Oracle TNS aliases (INT8R etc.), from <secrets.fullname>-prodsys-oracle
+  # (files/prodsys_oracle/tnsnames.ora, mounted at /run/prodsys/oracle).
+  oracle:
+    existingSecret: panda-secrets-prodsys-oracle
+
+  configVersion: "1"
+  clientsSecret: panda-secrets-prodsys-clients
+
+  cvmfs:
+    enabled: true
+    repositories:
+      - name: atlas
+        repository: atlas.cern.ch
+      - name: unpacked
+        repository: unpacked.cern.ch
+      - name: atlas-condb
+        repository: atlas-condb.cern.ch
+
+  # Register https://prodtask-tb.cern.ch/sso/login/redirect_uri at CERN.
+  oidc:
+    enabled: true
+    clientID: atlas-prodtask
+    existingSecret: panda-secrets-prodsys-oidc
+
+  ingress:
+    enabled: false
+  route:
+    enabled: true
