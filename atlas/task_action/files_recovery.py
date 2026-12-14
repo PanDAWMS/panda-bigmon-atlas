@@ -40,7 +40,11 @@ def dataset_lost_file_info(request):
         jedi_dataset = JediDatasets.objects.get(id=task.id, datasetname__in= ddm.with_and_without_scope([dataset_name]))
         missing_files = jedi_dataset.nfiles - dataset_info.length
         if missing_files <= 0:
-            return Response({'error': f'No lost files in dataset {dataset_name}, files by jedi {jedi_dataset.nfiles} in dataset {dataset_info.length}'}, status=400)
+            return Response({'error': f'No lost files in dataset {dataset_name}, files by jedi {jedi_dataset.nfiles} in dataset {dataset_info.length}'}, status=500)
+        child_tasks = ProductionTask.objects.filter(parent_id=task.id)
+        for child_task in child_tasks:
+            if child_task != task and child_task.status not in ProductionTask.NOT_RUNNING:
+                return Response({'error': f'Child task {child_task.id} is in status {child_task.status}, should be done or finished'}, status=500)
         recreate_parent = False
         if task.input_dataset and not ddm.dataset_exists(task.input_dataset):
             recreate_parent = True

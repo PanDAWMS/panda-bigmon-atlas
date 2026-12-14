@@ -8,7 +8,7 @@
       Check
     </button>
   </div>
-@if(isLoading){
+@if(isLoading()){
   <mat-progress-spinner mode="indeterminate"></mat-progress-spinner>
 }
 
@@ -63,15 +63,15 @@
 
   <app-rucio-did [datasetName]="fileRecoveryInfo().dataset" >  </app-rucio-did>
 }
-@if(errorMessage()){
-  @if(errorMessage().includes("No lost files in dataset")){
+@if (errorMessage(); as message) {
+  @if (message.startsWith('No lost files in dataset')) {
     <div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded relative" role="alert">
-          <strong class="font-bold">No lost files were found</strong>
+      {{ message }}
     </div>
-  }@else {
-      <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-            <strong class="font-bold">Error!</strong>
-            <span class="block sm:inline">{{ errorMessage() }}</span>
-      </div>
-      }
+  } @else {
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+      <strong class="font-bold">Error!</strong>
+      <span class="block sm:inline">{{ message }}</span>
+    </div>
+  }
 }

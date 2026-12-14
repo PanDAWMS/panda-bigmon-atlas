@@ -3,7 +3,6 @@ import {LostFileRecoveryService} from "./lost-file-recovery.service";
 import {DatePipe, JsonPipe} from "@angular/common";
 import {MatProgressSpinner} from "@angular/material/progress-spinner";
 import {HttpErrorResponse} from "@angular/common/http";
-import {setErrorMessage} from "../dsid-info/dsid-info.service";
 import {RucioDIDComponent} from "../production-request/rucio-did/rucio-did.component";
 import {DatasetSizePipe} from "../derivation-exclusion/dataset-size.pipe";
 import {RucioURLPipe} from "../derivation-exclusion/rucio-url.pipe";
@@ -51,9 +50,9 @@ export class LostFilesRecoveryComponent implements OnChanges {
     actionSubmitting = signal(false);
     lostFileRecoveryService = inject(LostFileRecoveryService);
     taskService = inject(TaskService);
-    fileRecoveryInfo = computed(() => this.lostFileRecoveryService.lostFileRecoveryInfoResource.value() );
-    isLoading = this.lostFileRecoveryService.lostFileRecoveryInfoResource.isLoading();
-    error = computed(() => this.lostFileRecoveryService.lostFileRecoveryInfoResource.error() as HttpErrorResponse | null);
+    private readonly recoveryResource = this.lostFileRecoveryService.lostFileRecoveryInfoResource;
+    fileRecoveryInfo = computed(() => this.recoveryResource.hasValue() ? this.recoveryResource.value() : undefined);
+    isLoading = this.recoveryResource.isLoading;
     actionError = signal<string|null>(null);
     asyncTaskIDAction = signal<string|null>(null);
     asyncTaskID = computed(() => {
@@ -67,11 +66,9 @@ export class LostFilesRecoveryComponent implements OnChanges {
       }
     });
     errorMessage = computed(() => {
-      if (this.error()) {
-        return setErrorMessage(this.error());
-      }else {
-        return null;
-      }
+      const failure = this.recoveryResource.error();
+      const message = failure instanceof HttpErrorResponse ? failure.error?.error : undefined;
+      return typeof message === 'string' && message ? message : failure?.message;
     });
 
     ngOnChanges(): void {
