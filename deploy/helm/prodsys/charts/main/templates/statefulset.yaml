@@ -70,18 +70,18 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      enableServiceLinks: false
       serviceAccountName: {{ include "main.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- if .Values.persistentvolume.perPodSubPath }}
       initContainers:
         - name: create-log-directory
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "main.image" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["/bin/sh", "-c"]
           args:
-            - mkdir -p "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}";
-              chmod 0777 "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}"
+            - mkdir -p -m 0770 "/mnt/shared-logs/{{ .Values.persistentvolume.subPath }}/${POD_NAME}"
           env:
             - name: POD_NAME
               valueFrom:
@@ -95,51 +95,45 @@ spec:
         - name: {{ .Chart.Name }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          image: "{{ include "main.image" . }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
 
-          command: ["/bin/sh", "-c"]
+          command: ["/bin/sh", "-ec"]
           args:
-            - >-
-              mkdir -p /data/deft/config ;
-              cp /data/deft/configmap/* /data/deft/config/ ;
-              python /data/deft/config/process_template.py ;
-              cp /data/deft/config/00-httpd.conf /etc/httpd/conf.d/prodtask-atlas.conf ;
-              rm -f /etc/httpd/conf.d/ssl.conf ;
-              sed -i 's/^Listen 80/#Listen 80/' /etc/httpd/conf/httpd.conf ;
-              mkdir -p /data/deft/atlas/static_media /data/deft/atlas/static_media2 /data/logs/json ;
-              chmod -R 777 /data/logs ;
-              cd /data/deft/atlas ;
-              {{- if .Values.static.collectstatic }}
-              python manage.py collectstatic --noinput ;
-              {{- end }}
-              {{- if and .Values.autoStart .Values.celery.enabled }}
-              /opt/uv/venv/bin/celery -A celerybackend worker -l {{ .Values.celery.logLevel }} --concurrency={{ .Values.celery.concurrency }} >> /data/logs/celery-worker.log 2>&1 &
-              {{- if .Values.celery.beat }}
-              /opt/uv/venv/bin/celery -A celerybackend beat -l {{ .Values.celery.logLevel }} --scheduler django_celery_beat.schedulers:DatabaseScheduler >> /data/logs/celery-beat.log 2>&1 &
-              {{- end }}
-              {{- end }}
+            - |
               {{- if .Values.autoStart }}
+              python /data/deft/configmap/process_template.py /data/deft/config
+              httpd -t
+              cd /data/deft/atlas
+              {{- if .Values.static.collectstatic }}
+              python manage.py collectstatic --noinput
+              {{- else }}
+              python manage.py check
+              {{- end }}
               exec httpd -D FOREGROUND
               {{- else }}
-              sleep infinity & wait
+              exec sleep infinity
               {{- end }}
           ports:
             - name: https
               containerPort: 8443
-              protocol: TCP
+          {{- if .Values.autoStart }}
           readinessProbe:
-            tcpSocket:
-              port: 8443
-            initialDelaySeconds: 30
+            httpGet:
+              scheme: HTTPS
+              port: https
+              path: /robots.txt
+              httpHeaders:
+                - name: Host
+                  value: {{ required "Set main.hostName" .Values.hostName | quote }}
+            timeoutSeconds: 5
             periodSeconds: 10
-            failureThreshold: 3
           livenessProbe:
             tcpSocket:
-              port: 8443
+              port: https
             initialDelaySeconds: 120
             periodSeconds: 30
-            failureThreshold: 3
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           envFrom:
@@ -170,18 +164,6 @@ spec:
               value: /run/prodsys/certs/hostcert.pem
             - name: ATLAS_CERT_KEY_PEM_PATH
               value: /run/prodsys/certs/hostkey.pem
-            {{- if .Values.oracle.existingSecret }}
-            # Oracle TNS aliases (tnsnames.ora) come from the mounted secret;
-            # the image does not contain the CERN tnsnames.ora package.
-            - name: PRODSYS_ORACLE_CONFIG_DIR
-              value: /run/prodsys/oracle
-            {{- end }}
-            {{- if .Values.rabbitmq.enabled }}
-            # Overrides PRODSYS_MY_CELERY from secrets.env (process
-            # environment wins over ATLAS_CONFIG_DIR env files).
-            - name: PRODSYS_MY_CELERY
-              value: {{ include "main.rabbitmqBrokerUrl" . | quote }}
-            {{- end }}
             {{- if .Values.oidc.enabled }}
             # mod_auth_openidc sandbox fragment variables (01-oidc.conf.template)
             - name: ATLAS_OIDC_LOGIN_PATH
@@ -197,9 +179,7 @@ spec:
             - name: ATLAS_OIDC_REDIRECT_URI
               value: {{ include "main.oidcRedirectURI" . | quote }}
             {{- end }}
-            {{- with .Values.env }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
+            {{- include "main.runtimeEnv" . | nindent 12 }}
           volumeMounts:
               - name: {{ include "main.fullname" . }}-logs
                 mountPath: /data/logs
@@ -210,19 +190,21 @@ spec:
                 {{- end }}
               - name: {{ include "main.fullname" . }}-sandbox
                 mountPath: /data/deft/configmap
-              - name: {{ include "main.fullname" . }}-envs
-                mountPath: /data/config
-              - name: {{ include "main.fullname" . }}-certs
+              {{- include "main.runtimeMounts" . | nindent 14 }}
+              - name: config
+                mountPath: /data/deft/config
+              - name: httpd
+                mountPath: /run/httpd
+              - name: static
+                mountPath: /data/deft/atlas/static_media
+              - name: media
+                mountPath: /data/deft/atlas/static_media2
+              - name: certs
                 mountPath: /run/prodsys/certs
-              {{- if .Values.oidc.enabled }}
-              - name: {{ include "main.fullname" . }}-oidc
-                mountPath: /etc/httpd/conf/oidc_secrets.conf
-                subPath: oidc_secrets.conf
                 readOnly: true
-              {{- end }}
-              {{- if .Values.oracle.existingSecret }}
-              - name: {{ include "main.fullname" . }}-oracle
-                mountPath: /run/prodsys/oracle
+              {{- if .Values.oidc.enabled }}
+              - name: oidc
+                mountPath: /run/prodsys/oidc
                 readOnly: true
               {{- end }}
       {{- with .Values.nodeSelector }}
@@ -241,32 +223,27 @@ spec:
         - name: {{ include "main.fullname" . }}-sandbox
           configMap:
               name: {{ include "main.fullname" . }}-sandbox
-        - name: {{ include "main.fullname" . }}-envs
-          secret:
-              secretName: {{ include "main.envsSecretName" . }}
-        - name: {{ include "main.fullname" . }}-certs
-          {{- if .Values.global.existingTlsSecret }}
-          secret:
-              secretName: {{ .Values.global.existingTlsSecret }}
-              items:
-                # Map the TLS keys to the filenames prodtask expects
-                - key: tls.crt
-                  path: hostcert.pem
-                - key: tls.key
-                  path: hostkey.pem
-          {{- else }}
-          secret:
-              secretName: {{ include "main.certsSecretName" . }}
-          {{- end }}
-        {{- if .Values.oidc.enabled }}
-        - name: {{ include "main.fullname" . }}-oidc
-          secret:
-              secretName: {{ .Values.oidc.existingSecret | default (printf "%s-oidc" (include "main.fullname" .)) }}
+        {{- include "main.runtimeVolumes" . | nindent 8 }}
+        {{- range list "config" "httpd" "static" "media" }}
+        - name: {{ . }}
+          emptyDir: {}
         {{- end }}
-        {{- if .Values.oracle.existingSecret }}
-        - name: {{ include "main.fullname" . }}-oracle
+        - name: certs
           secret:
-              secretName: {{ .Values.oracle.existingSecret }}
+            {{- if .Values.global.existingTlsSecret }}
+            secretName: {{ .Values.global.existingTlsSecret }}
+            items:
+              - key: tls.crt
+                path: hostcert.pem
+              - key: tls.key
+                path: hostkey.pem
+            {{- else }}
+            secretName: {{ required "Set main.certs.existingSecret" .Values.certs.existingSecret }}
+            {{- end }}
+        {{- if .Values.oidc.enabled }}
+        - name: oidc
+          secret:
+            secretName: {{ required "Set main.oidc.existingSecret" .Values.oidc.existingSecret }}
         {{- end }}
   {{- if .Values.persistentvolume.create }}
         - name: {{ include "main.fullname" . }}-logs

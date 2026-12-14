@@ -1,7 +1,2 @@
-# put the prodsys env files here, copied verbatim from the panda-bigmon-atlas
-# checkout (they never go into git):
-#   common.env   - from deploy/config/common.env
-#   local.env    - from deploy/config/local.env
-#   secrets.env  - from deploy/config/secrets.env
-# They end up in Secret panda-secrets-prodsys-envs and are mounted at
-# /data/config (ATLAS_CONFIG_DIR) in the pod.
+Supply common.env, local.env and secrets.env in the private checkout only.
+Base local.env on openshift-local.env.example with development and fake login disabled.

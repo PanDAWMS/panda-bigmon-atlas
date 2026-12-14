@@ -62,36 +62,6 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Name of the secret holding the ATLAS_CONFIG_DIR env files
-(common.env, local.env, secrets.env).
-*/}}
-{{- define "main.envsSecretName" -}}
-{{- default (printf "%s-envs" (include "main.fullname" .)) .Values.config.existingSecret }}
-{{- end }}
-
-{{/*
-Name of the secret holding the host certificate.
-*/}}
-{{- define "main.certsSecretName" -}}
-{{- default (printf "%s-bigmon-atlas-certs" .Values.global.secret) .Values.certs.existingSecret }}
-{{- end }}
-
-{{/*
-Celery broker URL for the in-cluster RabbitMQ. Requires an explicit password
-(or an existing secret): a freshly generated random password could not be
-referenced consistently by both the Secret and this URL on first install.
-*/}}
-{{- define "main.rabbitmqBrokerUrl" -}}
-{{- if not .Values.rabbitmq.enabled }}
-{{- fail "main.rabbitmqBrokerUrl used while rabbitmq.enabled is false" }}
-{{- end }}
-{{- if and (not .Values.rabbitmq.auth.password) (not .Values.rabbitmq.auth.existingSecret) }}
-{{- fail "rabbitmq.enabled requires rabbitmq.auth.password or rabbitmq.auth.existingSecret" }}
-{{- end }}
-{{- printf "amqp://%s:%s@%s-rabbitmq:5672//" .Values.rabbitmq.auth.username (.Values.rabbitmq.auth.password | urlquery) (include "main.fullname" .) }}
-{{- end }}
-
-{{/*
 OIDC redirect URI (mod_auth_openidc). Must be registered in the CERN
 Application Portal for the OIDC client. Defaults to https://<hostName>/...
 on the SSO login path.
@@ -101,5 +71,75 @@ on the SSO login path.
 {{- .Values.oidc.redirectURI }}
 {{- else }}
 {{- printf "https://%s%sredirect_uri" .Values.hostName .Values.oidc.loginPath }}
+{{- end }}
+{{- end }}
+
+
+{{- define "main.image" -}}
+{{- printf "%s:%s" .Values.image.repository (required "Set main.image.tag to a published commit SHA" .Values.image.tag) -}}
+{{- end }}
+
+{{- define "main.runtimeMounts" -}}
+- name: envs
+  mountPath: /data/config
+  readOnly: true
+- name: clients
+  mountPath: /run/prodsys/clients
+  readOnly: true
+- name: ca
+  mountPath: /run/prodsys/ca
+  readOnly: true
+{{- if .Values.oracle.existingSecret }}
+- name: oracle
+  mountPath: /run/prodsys/oracle
+  readOnly: true
+{{- end }}
+{{- if .Values.atlasCvmfsClaim }}
+- name: atlas-cvmfs
+  mountPath: /cvmfs/atlas.cern.ch
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{- define "main.runtimeVolumes" -}}
+- name: envs
+  secret:
+    secretName: {{ required "Set main.config.existingSecret" .Values.config.existingSecret }}
+- name: clients
+  secret:
+    secretName: {{ required "Set main.clientsSecret" .Values.clientsSecret }}
+    items:
+    {{- range list "proxy.pem" "analysis-proxy.pem" "client.pem" "client-key.pem" }}
+      - key: {{ . }}
+        path: {{ . }}
+    {{- end }}
+- name: ca
+  secret:
+    secretName: {{ .Values.clientsSecret }}
+    items:
+      - key: ca.pem
+        path: ca.pem
+{{- if .Values.oracle.existingSecret }}
+- name: oracle
+  secret:
+    secretName: {{ .Values.oracle.existingSecret }}
+{{- end }}
+{{- if .Values.atlasCvmfsClaim }}
+- name: atlas-cvmfs
+  persistentVolumeClaim:
+    claimName: {{ .Values.atlasCvmfsClaim }}
+    readOnly: true
+{{- end }}
+{{- end }}
+
+{{- define "main.runtimeEnv" -}}
+- name: ATLAS_CONFIG_DIR
+  value: /data/config
+{{- if .Values.oracle.existingSecret }}
+- name: PRODSYS_ORACLE_CONFIG_DIR
+  value: /run/prodsys/oracle
+{{- end }}
+{{- with .Values.env }}
+{{ toYaml . }}
 {{- end }}
 {{- end }}

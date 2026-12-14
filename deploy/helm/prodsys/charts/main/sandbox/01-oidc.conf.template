@@ -1,16 +1,14 @@
 # CERN SSO fragment for mod_auth_openidc, included inside the SSL vhost by
-# 00-httpd.conf (see the IncludeOptional there). Rendered at container start
+# 00-httpd.conf (see the Include there). Rendered at container start
 # by process_template.py. Mirrors the puppet vhost fragment previously used on
-# the VM (10-prodtask-dev.cern.ch.conf), with ${VAR}s filled from the pod env.
+# the VM (10-prodtask-dev.cern.ch.conf), with variables filled from the pod env.
 
 <Location "${ATLAS_OIDC_LOGIN_PATH}">
     Require valid-user
     AuthType openid-connect
 </Location>
 
-# Client secret + crypto passphrase, mounted from a Kubernetes secret at the
-# same path as on the VM (/etc/httpd/conf/oidc_secrets.conf).
-Include /etc/httpd/conf/oidc_secrets.conf
+Include /run/prodsys/oidc/oidc_secrets.conf
 
 OIDCPassUserInfoAs json
 # Required for the Django backend (atlas/auth/oidcsso/backends.py), which

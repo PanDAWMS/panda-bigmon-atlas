@@ -1,5 +1,1 @@
-# put the OIDC client secrets file here, copied verbatim from the VM
-# (/etc/httpd/conf/oidc_secrets.conf), never into git:
-#   oidc_secrets.conf - containing OIDCClientSecret + OIDCCryptoPassphrase
-# It ends up in Secret panda-secrets-prodsys-oidc and is mounted at
-# /etc/httpd/conf/oidc_secrets.conf in the pod.
+Supply oidc_secrets.conf with OIDCClientSecret and OIDCCryptoPassphrase in the private checkout only.

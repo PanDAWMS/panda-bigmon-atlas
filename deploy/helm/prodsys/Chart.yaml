@@ -1,5 +1,5 @@
 apiVersion: v2
-name: bigmon-atlas
+name: prodsys
 description: Helm chart for the ATLAS Production System monitoring (panda-bigmon-atlas / prodtask)
 
 type: application

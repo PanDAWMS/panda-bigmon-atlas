@@ -8,7 +8,8 @@ Listen ${ATLAS_HTTPS_PORT}
 ServerName ${ATLAS_HOST}
 Timeout ${ATLAS_APACHE_TIMEOUT}
 KeepAlive On
-WSGISocketPrefix run/wsgi.prodtask.atlas
+PidFile /run/httpd/httpd.pid
+WSGISocketPrefix /run/httpd/wsgi.prodtask.atlas
 
 LogLevel info
 ErrorLog /dev/stderr
@@ -41,9 +42,7 @@ TransferLog /dev/stdout
         Require all granted
     </Location>
 
-    # OIDC SSO fragment, rendered from 01-oidc.conf.template when the chart's
-    # oidc.enabled is set. IncludeOptional keeps httpd happy when it is absent.
-    IncludeOptional /data/deft/config/01-oidc.conf
+    Include /data/deft/config/01-oidc.conf
 </VirtualHost>
 
 ### for Computer.Security @ CERN

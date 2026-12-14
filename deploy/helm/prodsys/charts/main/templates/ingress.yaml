@@ -1,7 +1,6 @@
 {{- if .Values.ingress.enabled -}}
 {{- $fullName := include "main.fullname" . -}}
 {{- $svcPort := .Values.service.httpsPort -}}
-{{- $globalSecret := .Values.global.secret -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -27,7 +26,7 @@ spec:
         - {{ printf "%s.%s" $fullName .domain | quote }}
         {{- end }}
         {{- end }}
-      secretName: {{ default (printf "%s-bigmon-atlas-tls-certs" $globalSecret) .secretName }}
+      secretName: {{ required "Set an existing ingress TLS secretName" (default $.Values.global.existingTlsSecret .secretName) }}
     {{- end }}
   {{- end }}
   rules:

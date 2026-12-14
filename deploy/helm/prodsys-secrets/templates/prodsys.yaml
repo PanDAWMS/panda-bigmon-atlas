@@ -1,66 +1,28 @@
 {{- if .Values.prodsys.enabled }}
-
-{{- if (.Files.Get "files/prodsys_oracle/tnsnames.ora") }}
----
-# Oracle TNS configuration, mounted at /run/prodsys/oracle by the prodsys
-# chart and activated via PRODSYS_ORACLE_CONFIG_DIR (the image does not
-# contain the CERN-internal tnsnames.ora package).
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ include "secrets.fullname" . }}-prodsys-oracle
-type: Opaque
-stringData:
-  tnsnames.ora: |-
-{{ (.Files.Get "files/prodsys_oracle/tnsnames.ora") | indent 4 }}
-{{- end }}
-
----
-# panda-bigmon-atlas (prodtask) deployment configuration, mounted at
-# /data/config (ATLAS_CONFIG_DIR) by the prodsys chart's main subchart.
-# The three env files are taken verbatim from files/prodsys_env/ (live
-# checkout only - the committed version only has a README placeholder).
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ include "secrets.fullname" . }}-prodsys-envs
-type: Opaque
-stringData:
-  common.env: |-
-{{ (.Files.Get "files/prodsys_env/common.env") | default "" | indent 4 }}
-  local.env: |-
-{{ (.Files.Get "files/prodsys_env/local.env") | default "" | indent 4 }}
-  secrets.env: |-
-{{ (.Files.Get "files/prodsys_env/secrets.env") | default "" | indent 4 }}
-
----
-# Host certificate files, mounted at /run/prodsys/certs by the prodsys chart.
-# Ingest certs from on-disk .pem files in files/prodsys_certs/, unless an
-# existing secret is set via `prodsys.existingTlsSecret` (tls.crt/tls.key).
+{{- $groups := dict
+    "envs" (list "prodsys_env" "common.env" "local.env" "secrets.env")
+    "oracle" (list "prodsys_oracle" "tnsnames.ora")
+    "oidc" (list "prodsys_oidc" "oidc_secrets.conf")
+    "clients" (list "prodsys_clients" "client.pem" "client-key.pem" "proxy.pem" "analysis-proxy.pem" "ca.pem")
+}}
 {{- if not .Values.prodsys.existingTlsSecret }}
+{{- $_ := set $groups "certs" (list "prodsys_certs" "hostcert.pem" "hostkey.pem") }}
+{{- end }}
+{{- range $suffix, $files := $groups }}
+---
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "secrets.fullname" . }}-prodsys-certs
+  name: {{ include "secrets.fullname" $ }}-prodsys-{{ $suffix }}
 type: Opaque
 data:
-  {{- range $path, $_ := .Files.Glob "files/prodsys_certs/**.pem" }}
-  {{ base $path }}: |-
-    {{ $.Files.Get $path | b64enc }}
+  {{- range $file := rest $files }}
+  {{- $path := printf "files/%s/%s" (first $files) $file }}
+  {{- $content := $.Files.Get $path }}
+  {{- if not (trim $content) }}
+  {{- fail (printf "Missing or empty ProdSys file %s" $path) }}
+  {{- end }}
+  {{ $file }}: {{ $content | b64enc | quote }}
   {{- end }}
 {{- end }}
-
----
-# mod_auth_openidc client secrets, mounted at /etc/httpd/conf/oidc_secrets.conf
-# and included by the httpd OIDC fragment of the prodsys chart. Taken verbatim
-# from files/prodsys_oidc/oidc_secrets.conf (same file as on the VM).
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ include "secrets.fullname" . }}-prodsys-oidc
-type: Opaque
-stringData:
-  oidc_secrets.conf: |-
-{{ (.Files.Get "files/prodsys_oidc/oidc_secrets.conf") | default "" | indent 4 }}
-
 {{- end }}
