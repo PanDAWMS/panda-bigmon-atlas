@@ -90,3 +90,16 @@ referenced consistently by both the Secret and this URL on first install.
 {{- end }}
 {{- printf "amqp://%s:%s@%s-rabbitmq:5672//" .Values.rabbitmq.auth.username (.Values.rabbitmq.auth.password | urlquery) (include "main.fullname" .) }}
 {{- end }}
+
+{{/*
+OIDC redirect URI (mod_auth_openidc). Must be registered in the CERN
+Application Portal for the OIDC client. Defaults to https://<hostName>/...
+on the SSO login path.
+*/}}
+{{- define "main.oidcRedirectURI" -}}
+{{- if .Values.oidc.redirectURI }}
+{{- .Values.oidc.redirectURI }}
+{{- else }}
+{{- printf "https://%s%sredirect_uri" .Values.hostName .Values.oidc.loginPath }}
+{{- end }}
+{{- end }}

@@ -40,6 +40,10 @@ TransferLog /dev/stdout
     <Location "/">
         Require all granted
     </Location>
+
+    # OIDC SSO fragment, rendered from 01-oidc.conf.template when the chart's
+    # oidc.enabled is set. IncludeOptional keeps httpd happy when it is absent.
+    IncludeOptional /data/deft/config/01-oidc.conf
 </VirtualHost>
 
 ### for Computer.Security @ CERN

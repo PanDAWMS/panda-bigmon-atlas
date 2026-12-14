@@ -1,0 +1,48 @@
+{{- if .Values.prodsys.enabled }}
+
+# panda-bigmon-atlas (prodtask) deployment configuration, mounted at
+# /data/config (ATLAS_CONFIG_DIR) by the prodsys chart's main subchart.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "secrets.fullname" . }}-prodsys-envs
+type: Opaque
+stringData:
+  common.env: |-
+{{ .Values.prodsys.config.commonEnv | indent 4 }}
+  local.env: |-
+{{ .Values.prodsys.config.localEnv | indent 4 }}
+  secrets.env: |-
+{{ .Values.prodsys.config.secretsEnv | indent 4 }}
+
+---
+# Host certificate files, mounted at /run/prodsys/certs by the prodsys chart.
+# Ingest certs from on-disk .pem files in files/prodsys_certs/, unless an
+# existing secret is set via `prodsys.existingTlsSecret` (tls.crt/tls.key).
+{{- if not .Values.prodsys.existingTlsSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "secrets.fullname" . }}-prodsys-certs
+type: Opaque
+data:
+  {{- range $path, $_ := .Files.Glob "files/prodsys_certs/**.pem" }}
+  {{ base $path }}: |-
+    {{ $.Files.Get $path | b64enc }}
+  {{- end }}
+{{- end }}
+
+---
+# mod_auth_openidc client secrets, mounted at /etc/httpd/conf/oidc_secrets.conf
+# and included by the httpd OIDC fragment of the prodsys chart.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "secrets.fullname" . }}-prodsys-oidc
+type: Opaque
+stringData:
+  oidc_secrets.conf: |-
+    OIDCClientSecret {{ .Values.prodsys.oidc.clientSecret }}
+    OIDCCryptoPassphrase {{ .Values.prodsys.oidc.cryptoPassphrase }}
+
+{{- end }}

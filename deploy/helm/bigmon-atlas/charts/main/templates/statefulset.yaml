@@ -53,10 +53,16 @@ spec:
       {{- include "main.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
       annotations:
+        # Bump this (and commit) after changing a value that only takes effect
+        # via env files sourced from the -envs Secret, via files copied out of
+        # the sandbox ConfigMap at container start, or via the oidc_secrets
+        # mount - Kubernetes won't restart an already-running pod when the
+        # referenced Secret/ConfigMap content changes underneath it.
+        panda-k8s.io/config-version: {{ .Values.configVersion | default "1" | quote }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       labels:
         {{- include "main.selectorLabels" . | nindent 8 }}
     spec:
@@ -170,6 +176,21 @@ spec:
             - name: PRODSYS_MY_CELERY
               value: {{ include "main.rabbitmqBrokerUrl" . | quote }}
             {{- end }}
+            {{- if .Values.oidc.enabled }}
+            # mod_auth_openidc sandbox fragment variables (01-oidc.conf.template)
+            - name: ATLAS_OIDC_LOGIN_PATH
+              value: {{ .Values.oidc.loginPath | quote }}
+            - name: ATLAS_OIDC_PROVIDER_METADATA_URL
+              value: {{ .Values.oidc.providerMetadataURL | quote }}
+            - name: ATLAS_OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientID | quote }}
+            - name: ATLAS_OIDC_REMOTE_USER_CLAIM
+              value: {{ .Values.oidc.remoteUserClaim | quote }}
+            # The redirect URI must be registered in the CERN Application
+            # Portal for the OIDC client; defaults to https://<hostName>/...
+            - name: ATLAS_OIDC_REDIRECT_URI
+              value: {{ include "main.oidcRedirectURI" . | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -187,6 +208,12 @@ spec:
                 mountPath: /data/config
               - name: {{ include "main.fullname" . }}-certs
                 mountPath: /run/prodsys/certs
+              {{- if .Values.oidc.enabled }}
+              - name: {{ include "main.fullname" . }}-oidc
+                mountPath: /etc/httpd/conf/oidc_secrets.conf
+                subPath: oidc_secrets.conf
+                readOnly: true
+              {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -220,6 +247,11 @@ spec:
           secret:
               secretName: {{ include "main.certsSecretName" . }}
           {{- end }}
+        {{- if .Values.oidc.enabled }}
+        - name: {{ include "main.fullname" . }}-oidc
+          secret:
+              secretName: {{ .Values.oidc.existingSecret | default (printf "%s-oidc" (include "main.fullname" .)) }}
+        {{- end }}
   {{- if .Values.persistentvolume.create }}
         - name: {{ include "main.fullname" . }}-logs
           persistentVolumeClaim:

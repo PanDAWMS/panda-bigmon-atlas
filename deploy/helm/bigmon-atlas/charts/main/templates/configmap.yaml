@@ -7,6 +7,9 @@ metadata:
     {{- include "main.labels" . | nindent 4 }}
 binaryData:
   {{- range $path, $_ := .Files.Glob "sandbox/*" }}
+  {{- if and (eq (base $path) "01-oidc.conf.template") (not $.Values.oidc.enabled) }}
+  {{- else }}
   {{ base $path }}: |-
     {{ $.Files.Get $path | b64enc }}
+  {{- end }}
   {{- end }}

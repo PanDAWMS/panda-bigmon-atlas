@@ -10,6 +10,10 @@ image:
 # start the service when the pod starts (false leaves the container idle for debugging)
 autoStart: true
 
+# bump to force a rollout after changing a Secret/ConfigMap-sourced value -
+# see the comment on the pod template's panda-k8s.io/config-version annotation
+configVersion: "1"
+
 # Keep this aligned with the ingress read timeout. mod_wsgi uses the Apache
 # timeout as its socket-timeout fallback while waiting for a daemon response.
 apache:
@@ -77,6 +81,27 @@ config:
 # ATLAS_CONFIG_DIR local.env must point PRODSYS_CERT_PEM_PATH /
 # PRODSYS_CERT_KEY_PEM_PATH at these files.
 certs:
+  existingSecret: ""
+
+# CERN SSO via mod_auth_openidc (installed in the image). When enabled, the
+# sandbox configmap gains 01-oidc.conf.template (rendered at container start
+# and included inside the SSL vhost), mirroring the puppet vhost previously
+# used on the VM. The redirect URI must be registered in the CERN Application
+# Portal for the OIDC client.
+oidc:
+  enabled: false
+  # Location guarded by mod_auth_openidc (Django OIDC_LOGIN_URL)
+  loginPath: /sso/login/
+  # Defaults to https://<hostName>/sso/login/redirect_uri when empty
+  redirectURI: ""
+  providerMetadataURL: https://auth.cern.ch/auth/realms/cern/.well-known/openid-configuration
+  clientID: atlas-prodtask
+  remoteUserClaim: sub
+  # Secret with the client secret + crypto passphrase, rendered as
+  # oidc_secrets.conf and mounted at /etc/httpd/conf/oidc_secrets.conf.
+  # Set inline, or reference an existing secret with the same key.
+  clientSecret: ""
+  cryptoPassphrase: ""
   existingSecret: ""
 
 # Extra container environment variables (rendered with toYaml).

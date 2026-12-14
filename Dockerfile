@@ -8,7 +8,7 @@ RUN yum update -y && yum install -y epel-release
 # interpreter from python-build-standalone, so the *-devel build dependencies
 # of the old recipe are gone. httpd-devel is still needed for the mod_wsgi
 # module layout expected by atlas/config-templates.
-RUN yum install -y httpd httpd-devel mod_ssl gcc gridsite git psmisc less wget logrotate procps which \
+RUN yum install -y httpd httpd-devel mod_ssl mod_auth_openidc gcc gridsite git psmisc less wget logrotate procps which \
     krb5-devel
 
 RUN echo -e '[epel]\n\
