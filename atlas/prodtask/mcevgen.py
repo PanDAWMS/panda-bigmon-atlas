@@ -41,6 +41,21 @@ def file_is_gridpack(dsid_file: str) -> bool:
         return True
     return False
 
+def update_old_style(dir_path):
+    for dsid_file in listdir(dir_path):
+        if dsid_file.lower().startswith('mc') and dsid_file.endswith('py') and (len(dsid_file.split('.')) == 4):
+            physic_short = dsid_file.split('.')[2]
+            dsid = int(dsid_file.split('.')[1])
+            if not MCJobOptions.objects.filter(dsid=int(dsid)).exists():
+                dsid_jo_content = parse_jo_file(f'{dir_path}/{dsid_file}')
+                dsid_update_values = {'physic_short': physic_short,
+                                      'events_per_job': dsid_jo_content.get('events_per_job', 5000),
+                                      'files_per_job': dsid_jo_content.get('files_per_job', 1)}
+                new_dsid_jo = MCJobOptions(dsid=int(dsid))
+                new_dsid_jo.physic_short = dsid_update_values['physic_short']
+                new_dsid_jo.events_per_job = dsid_update_values['events_per_job']
+                new_dsid_jo.files_per_job = dsid_update_values['files_per_job']
+                new_dsid_jo.save()
 
 def sync_cvmfs_dsid(dsid: str, base_path=CVMFS_BASEPATH):
     if len(dsid) <= 6:
