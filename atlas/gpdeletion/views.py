@@ -40,10 +40,10 @@ _logger = logging.getLogger('prodtaskwebui')
 _jsonLogger = logging.getLogger('prodtask_ELK')
 
 
-FORMAT_BASES = ['BPHY', 'EGAM', 'EXOT', 'FTAG', "IDTR", 'HDBS', 'HIGG', 'HION', 'JETM', 'LCALO', 'LLP', 'LLJ', 'MUON', 'NCB','PHYS',
+FORMAT_BASES = ['BPHY', 'EGAM', 'EXOT', 'FTAG', "IDTR", 'HDBS', 'HIGG', 'HION', 'HID', 'JETM', 'LCALO', 'LLP', 'LLJ', 'MUON', 'NCB','PHYS',
                 'STDM', 'SUSY', 'TAUP', 'TCAL', 'TLA',  'TOPQ', 'TRIG', 'TRUTH']
 
-CP_FORMATS = ["FTAG", "EGAM", "MUON", "JETM", "TAUP", "IDTR", "TCAL", 'PHYS']
+CP_FORMATS = ["FTAG", "EGAM", 'HID', "MUON", "JETM", "TAUP", "IDTR", "TCAL", 'PHYS']
 
 
 def get_all_formats(format_base):
