@@ -312,11 +312,12 @@ def load_job_parameters_from_yaml(path: str) -> List[Dict[str, Any]]:
     job_parameters:
       - nEventsPerJob: 10000
         inputFilesPerJob: 11
+        nCores: multi
         conditions:
           - energy: ">=13600"
           - pileup: "<50"
 
-    Returns list of normalized entries.
+    Returns normalized entries with n_cores as 'single', 'multi', a digit string or 'default'.
     """
     if yaml is None:
         raise RuntimeError('PyYAML not installed; cannot load job parameters YAML')
@@ -343,6 +344,9 @@ def load_job_parameters_from_yaml(path: str) -> List[Dict[str, Any]]:
         except Exception:
             _logger.warning(f'Entry {idx} has invalid numeric fields; skipping')
             continue
+        n_cores = str(item.get('nCores', '')).strip()
+        if n_cores not in ('single', 'multi') and not n_cores.isdecimal():
+            n_cores = 'default'
         cond_list = item.get('conditions', []) or []
         if not isinstance(cond_list, list):
             _logger.warning(f'Entry {idx} conditions not list; ignoring conditions')
@@ -361,6 +365,7 @@ def load_job_parameters_from_yaml(path: str) -> List[Dict[str, Any]]:
         entries.append({
             'n_events_per_job': n_events,
             'input_files_per_job': in_files,
+            'n_cores': n_cores,
             'conditions': parsed_conditions
         })
     _JOB_PARAMS_CACHE[path] = (mtime, entries)
@@ -373,12 +378,11 @@ def load_job_parameters_from_yaml(path: str) -> List[Dict[str, Any]]:
 
 
 
-def resolve_job_parameters_from_yaml(path: str,
-                                     context: Dict[str, Any]) -> Tuple[int, int]:
+def resolve_job_parameters_from_yaml(path: str, context: Dict[str, Any]) -> Tuple[int, int, str]:
     """Convenience wrapper: load YAML and resolve matching job parameters.
 
     context example: {'energy': 13600, 'pileup': 40}
-    Returns (events_per_job, files_per_job).
+    Returns (events_per_job, files_per_job, n_cores).
     """
     try:
         entries = load_job_parameters_from_yaml(path)
@@ -390,7 +394,7 @@ def resolve_job_parameters_from_yaml(path: str,
         raise e
     match = match_job_parameters(entries, context)
     if match:
-        return match['n_events_per_job'], match['input_files_per_job']
+        return match['n_events_per_job'], match['input_files_per_job'], match['n_cores']
     raise ValueError(f'Failed to load job parameters YAML {path}')
 
 

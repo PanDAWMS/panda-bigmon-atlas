@@ -461,9 +461,10 @@ class TaskDefinition(object):
         yaml_config_file = path_template.render(Context({'number': str(input_data_dict['number']), 'file_name': TaskDefConstants.MC_JOBPARAMETERS_CONFIG_FILE_NAME},
                      autoescape=False))
         try:
-            nEventsPerJob, nFilesPerJob = resolve_job_parameters_from_yaml(TaskDefConstants.DEFAULT_NEW_EVGEN_JO_PATH+yaml_config_file,{'energy':energy})
+            nEventsPerJob, nFilesPerJob, nCores = resolve_job_parameters_from_yaml(TaskDefConstants.DEFAULT_NEW_EVGEN_JO_PATH+yaml_config_file,{'energy':energy})
             params['nEventsPerJob'] = nEventsPerJob
             params['nFilesPerJob'] = nFilesPerJob
+            params['nCoresEvgen'] = nCores
             return params
         except FileNotFoundError:
             job_options_file_path = path_template.render(
@@ -2972,15 +2973,25 @@ class TaskDefinition(object):
                     else:
                         if 'TXT' in output_types:
                             output_types.remove('TXT')
+
                 if  LooseVersion(trf_release) >= LooseVersion('22.0'):
                     if not project_mode.skipHEPMCCheck and not self._check_evgen_hepmc(trf_cache, trf_release, step.request.campaign):
                         logger.warning(f"HEPMC check for {trf_cache} {trf_release} {step.request.campaign} failed")
-                if  LooseVersion(trf_release) >= LooseVersion('23.6'):
-                    if self.is_madgraph(input_data_name) and not project_mode.coreCount and 'inputGeneratorFile' not in list(input_params.keys()):
-                        project_mode.coreCount  = 8
-                if LooseVersion(trf_release) >= LooseVersion('23.6.59'):
-                    if self.is_sherpa(input_data_name) and not project_mode.coreCount and 'inputGeneratorFile' not in list(input_params.keys()):
-                        project_mode.coreCount  = 8
+                default_cores = True
+                if 'nCoresEvgen' in input_params and input_params['nCoresEvgen'] != 'default':
+                    if  input_params['nCoresEvgen'] == 'single':
+                        project_mode.coreCount = 1
+                    elif input_params['nCoresEvgen'] == 'multi':
+                        project_mode.coreCount = 8
+                    elif input_params['nCoresEvgen'].isdigit():
+                        project_mode.coreCount = int(input_params['nCoresEvgen'])
+                if default_cores:
+                    if  LooseVersion(trf_release) >= LooseVersion('23.6'):
+                        if self.is_madgraph(input_data_name) and not project_mode.coreCount and 'inputGeneratorFile' not in list(input_params.keys()):
+                            project_mode.coreCount  = 8
+                    if LooseVersion(trf_release) >= LooseVersion('23.6.59'):
+                        if self.is_sherpa(input_data_name) and not project_mode.coreCount and 'inputGeneratorFile' not in list(input_params.keys()):
+                            project_mode.coreCount  = 8
 
 
             skip_scout_jobs = None
