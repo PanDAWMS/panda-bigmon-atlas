@@ -1,0 +1,71 @@
+{{- range $role, $enabled := dict "worker" .Values.celery.enabled "beat" .Values.celery.beat }}
+{{- if $enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "main.fullname" $ }}-{{ $role }}
+  labels:
+    app.kubernetes.io/name: prodsys-{{ $role }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  replicas: 1
+  {{- if eq $role "beat" }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prodsys-{{ $role }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prodsys-{{ $role }}
+        app.kubernetes.io/instance: {{ $.Release.Name }}
+      annotations:
+        panda-k8s.io/config-version: {{ $.Values.configVersion | quote }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "main.serviceAccountName" $ }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ $role }}
+          image: {{ include "main.image" $ | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          workingDir: /data/deft/atlas
+          command: ["/opt/uv/venv/bin/celery", "-A", "celerybackend"]
+          args:
+            - {{ $role }}
+            - {{ printf "--loglevel=%s" $.Values.celery.logLevel | quote }}
+            {{- if eq $role "worker" }}
+            - "--concurrency={{ $.Values.celery.concurrency }}"
+            - {{ printf "--queues=%s" $.Values.celery.queues | quote }}
+            {{- else }}
+            - "--scheduler=django_celery_beat.schedulers:DatabaseScheduler"
+            - "--pidfile=/tmp/celerybeat.pid"
+            {{- end }}
+          securityContext:
+            {{- toYaml $.Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          {{- with $.Values.envFromSecrets }}
+          envFrom:
+            {{- range . }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- end }}
+          env:
+            {{- include "main.runtimeEnv" $ | nindent 12 }}
+          volumeMounts:
+            {{- include "main.runtimeMounts" $ | nindent 12 }}
+      volumes:
+        {{- include "main.runtimeVolumes" $ | nindent 8 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,4 @@
+# put certificate files here
+# prodsys: hostcert.pem and hostkey.pem (PEM) for the testbed hostname.
+# The real files only ever live in this local checkout / the live testbed,
+# never in git.

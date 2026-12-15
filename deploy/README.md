@@ -159,3 +159,10 @@ python3 -m unittest discover -s tests/configuration -v
 ```
 
 These checks exercise both loading modes without databases or network services.
+
+## OpenShift migration chart
+
+The staged [panda-k8s handover](helm/prodsys-secrets/README.md) uses mounted
+env files and overrides the image entrypoint. Build and promote images manually.
+Pushes to main-py3 do not publish an image. The chart uses a passthrough Route
+and starts only the web workload by default on the testbed.

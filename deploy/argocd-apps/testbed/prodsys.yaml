@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: panda-prodsys
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/PanDAWMS/panda-k8s.git
+    targetRevision: main
+    path: helm/prodsys
+    helm:
+      valueFiles:
+        - values/values-atlas_testbed.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  # Manual sync until the testbed operator has installed the secrets.
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

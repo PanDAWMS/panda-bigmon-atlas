@@ -5,3 +5,10 @@
 **/*.pyc
 **/*.env
 **/local.py
+deploy/helm/
+deploy/argocd-apps/
+**/*.pem
+**/*.key
+**/oidc_secrets.conf
+**/tnsnames.ora
+**/values*secret.yaml

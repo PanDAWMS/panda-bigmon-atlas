@@ -1,0 +1,2 @@
+Supply common.env, local.env and secrets.env in the private checkout only.
+Base local.env on openshift-local.env.example with development and fake login disabled.

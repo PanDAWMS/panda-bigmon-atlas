@@ -1,0 +1,4 @@
+# Merge into secrets/values.yaml. Enable only in the private cluster override.
+prodsys:
+  enabled: false
+  existingTlsSecret: ""

@@ -1,0 +1,4 @@
+{{- if .Values.main.route.enabled }}
+Open https://{{ .Values.main.hostName }}/
+{{- end }}
+After updating mounted files, bump main.configVersion to restart the workloads.
