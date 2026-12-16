@@ -1,6 +1,6 @@
 name: Build and publish Docker image
 
-# Manual during the VM migration. Promote the printed SHA in panda-k8s.
+# Manual builds only. Keep the SHA first for the workflow summary and rollback.
 on:
   workflow_dispatch:
 
@@ -36,6 +36,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=sha,prefix=,format=short
+            type=raw,value=latest,priority=50,enable=${{ github.ref == 'refs/heads/main-py3' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
